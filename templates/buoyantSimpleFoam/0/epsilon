@@ -17,7 +17,7 @@ FoamFile
 
 dimensions      [0 2 -3 0 0 0 0];
 
-internalField   uniform {{ eps_inlet }};
+internalField   uniform {{ eps_amb | default(eps_inlet) }};
 
-{{ epsilon_boundary(patches, eps_inlet) }}
+{{ epsilon_boundary(patches, eps_inlet, eps_amb | default(none)) }}
 // ************************************************************************* //

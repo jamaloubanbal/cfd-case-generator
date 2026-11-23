@@ -174,14 +174,14 @@ def _about() -> None:
 **OpenFOAM**
 - `simpleFoam`: steady incompressible flow (laminar or RANS)
 - `pimpleFoam`: time-dependent incompressible flow
-- `buoyantSimpleFoam`: natural convection
+- `buoyantSimpleFoam`: natural convection in a cavity, buoyant plumes
 - `rhoSimpleFoam`: steady compressible flow, up to about Mach 0.5
 - `interFoam`: two-phase flow with a free surface
 
 **code_saturne**: incompressible flow, steady or time-dependent.
 
 **Geometries:** channel, pipe, cavity, cylinder, airfoil, backward-facing step,
-obstacle, T-junction, dam break, or your own SALOME (.unv) or STL file.
+obstacle, T-junction, dam break, buoyant plume, or your own SALOME (.unv) or STL file.
 
 **Steps:** describe the problem in **Setup**, run it in **Run** (live residuals, automatic
 repair), read the verdict in **Results**.

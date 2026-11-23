@@ -25,15 +25,18 @@ boundaryField
     {
 {%- if p.of_type == 'empty' %}
         type            empty;
+{%- elif p.of_type == 'wedge' %}
+        type            wedge;
 {%- elif p.role in ('inlet', 'wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            fixedFluxPressure;
         value           uniform {{ p_ref }};
 {%- elif p.role == 'outlet' %}
         type            fixedValue;
         value           uniform {{ p_ref }};
-{%- elif p.role == 'atmosphere' %}
+{%- elif p.role in ('atmosphere', 'open_top') %}
         type            totalPressure;
         p0              uniform {{ p_ref }};
+        value           uniform {{ p_ref }};
 {%- elif p.role == 'symmetry' %}
         type            symmetryPlane;
 {%- endif %}

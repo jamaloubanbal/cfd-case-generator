@@ -80,15 +80,20 @@ Field meanings:
     obstacle_width/obstacle_height: rectangular obstacle. step_height/step_x: backward step.
     cylinder_radius/cx/cy: cylinder radius and centre. pipe_radius/pipe_length: pipe.
     chord/thickness/r_far/wake_length: airfoil (defaults 12 % chord, 15 chords, 10 chords).
+    source_radius: plume source radius; channel_length/channel_height: the plume domain's
+    radius (axis to open side) and height.
 
 Solver choice:
 - rhoSimpleFoam: steady compressible flow (Ma above ~0.3, or described as high-speed,
   transonic or supersonic).
 - simpleFoam: steady incompressible single-phase flow.
 - pimpleFoam: transient incompressible flow (e.g. vortex shedding).
-- buoyantSimpleFoam: ONLY when buoyancy from temperature differences is the primary driver
-  (natural convection). Forced flow with heat transfer uses simpleFoam. Always uses the
-  "cavity" geometry; give hotWall/coldWall T values in boundary_conditions.
+- buoyantSimpleFoam: ONLY when buoyancy from temperature differences is the primary driver.
+  Forced flow with heat transfer uses simpleFoam. Two geometries:
+  "cavity" for natural convection in a closed box (give hotWall/coldWall T values), and
+  "plume" for hot (or light) gas rising from a round source, vent, hole or nozzle into open
+  surroundings: give the inlet patch its U (upwards, [0, w, 0]) and T, and an "ambient"
+  patch with the surrounding T.
 - interFoam: two-phase liquid/gas free-surface flow. Always uses the "dambreak" geometry;
   add an atmosphere patch for the open top.
 
@@ -100,7 +105,8 @@ Not SpalartAllmaras for buoyancy-driven flow. interFoam ignores the model (lamin
 Geometry: channel (duct or general external flow without a circular body), cavity,
 t_junction, rectangular_obstacle (bluff body in a channel), backstep (sudden expansion),
 dambreak, cylinder (2-D circular cylinder in cross-flow), pipe (axisymmetric internal pipe
-flow), airfoil (wing section, blade, NACA profile).
+flow), airfoil (wing section, blade, NACA profile), plume (axisymmetric buoyant plume or
+jet from a round source on the floor, open sides and top).
 
 When information is missing, make a physically reasonable assumption and record it in
 warnings.

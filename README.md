@@ -31,7 +31,7 @@ reference data and repaired automatically when they fail**.
   JSON schema. A **sanitiser** then fixes what models get wrong (units, Reynolds and Mach
   regimes, solver/geometry conflicts) and shows every correction.
 - **Generates complete OpenFOAM cases:** 5 solvers (steady/transient incompressible,
-  compressible, natural convection, free surface), 9 meshed geometries plus STL import,
+  compressible, natural convection and plumes, free surface), 10 meshed geometries plus STL import,
   laminar or RANS, wall-graded meshes, serial or parallel runs.
 - **Uses your own geometry:** import a mesh made in **SALOME** (.unv). Its boundary groups,
   even with names like *Entrée* or *Paroi*, are mapped to inlet/outlet/wall roles by the LLM.

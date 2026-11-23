@@ -12,6 +12,26 @@ from .base import BaseCaseGenerator
 from app.naming import is_inlet_name
 
 
+# Sutherland's law for air, mu = As sqrt(T) / (1 + Ts/T)
+SUTHERLAND_AIR = (1.458e-6, 110.4)
+PLUME_ITERATIONS = 15000
+
+
+def plume_temperatures(analysis: dict) -> tuple[float, float]:
+    """(source T, ambient T) of a plume: the inlet's T, and T_ref or another patch's T."""
+    src = amb = None
+    for bc in analysis.get("boundary_conditions") or []:
+        t = (bc.get("values") or {}).get("T")
+        if t is None:
+            continue
+        if is_inlet_name(bc.get("patch_name")):
+            src = float(t)
+        elif amb is None:
+            amb = float(t)
+    amb = float(analysis.get("T_ref") or amb or 293.15)
+    return (src if src is not None else amb + 50.0), amb
+
+
 class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
     """Generate a complete buoyantSimpleFoam case directory."""
 
@@ -41,6 +61,8 @@ class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
         self.write(output_dir, "system/fvSchemes",     self.render("system/fvSchemes",     ctx))
         self.write(output_dir, "system/fvSolution",    self.render("system/fvSolution",    ctx))
         self.write_mesh(output_dir, ctx, analysis)
+        if ctx["geometry_type"] == "plume":            # hydrostatic start (see Allrun)
+            self.write(output_dir, "system/setExprFieldsDict", self.render("system/setExprFieldsDict", ctx))
 
         # --- constant/ ---
         self.write(output_dir, "constant/thermophysicalProperties",   self.render("constant/thermophysicalProperties",   ctx))
@@ -128,7 +150,37 @@ class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
             nz=nz,
         )
         self._build_geometry_extra(ctx["geometry_type"], analysis, ctx)
+        if ctx["geometry_type"] == "plume":
+            self._plume_context(analysis, ctx, nu)
+        if (analysis.get("fluid") or {}).get("sutherland"):
+            ctx.update(sutherland=True, sutherland_As=f"{SUTHERLAND_AIR[0]:.6e}", sutherland_Ts=SUTHERLAND_AIR[1])
         return ctx
+
+    def _plume_context(self, analysis: dict, ctx: dict, nu: float) -> None:
+        """Source and ambient states of an open plume.
+
+        The ambient air is still, so its turbulence is set low (eddy viscosity about half
+        the molecular one): the plume's own shear produces the turbulence. Much smaller
+        values (k ~ 1e-6, ε ~ 1e-9) made k-ε crash in the first milliseconds."""
+        T_src, T_amb = plume_temperatures(analysis)
+        w = max(ctx["inlet_speed"], 1e-3)
+        r0 = float(ctx["source_r"])
+        rho_amb = 101325.0 / (self._R_AIR * T_amb)
+        # velocity scale: the larger of the source velocity and the buoyant velocity
+        U = max(w, math.sqrt(9.81 * abs(T_src - T_amb) / T_amb * 2 * r0))
+        k_in = 1.5 * (0.01 * U) ** 2                       # 1 % turbulence at the source
+        eps_in = 0.09 ** 0.75 * k_in ** 1.5 / (0.07 * 2 * r0)
+        k_amb = 1.5 * (0.005 * U) ** 2
+        eps_amb = 0.09 * k_amb ** 2 / (0.5 * nu)
+        ctx.update(
+            T_hot=T_src, T_cold=T_amb, T_initial=T_amb, T_inlet=T_src, T_amb=T_amb,
+            rho=rho_amb, mu=f"{nu * rho_amb:.6e}", rho_g=round(rho_amb * 9.81, 6),
+            k_inlet=f"{k_in:.6e}", eps_inlet=f"{eps_in:.6e}",
+            omega_inlet=f"{eps_in / (0.09 * k_in):.6e}",
+            k_amb=f"{k_amb:.6e}", eps_amb=f"{eps_amb:.6e}", omega_amb=f"{eps_amb / (0.09 * k_amb):.6e}",
+            # the far plume converges slowly: about 10 000 iterations on the default mesh
+            n_iterations=PLUME_ITERATIONS,
+        )
 
     @staticmethod
     def _extract_temperatures(analysis: dict) -> tuple:

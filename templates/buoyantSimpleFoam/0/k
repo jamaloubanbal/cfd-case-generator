@@ -17,7 +17,7 @@ FoamFile
 
 dimensions      [0 2 -2 0 0 0 0];
 
-internalField   uniform {{ k_inlet }};
+internalField   uniform {{ k_amb | default(k_inlet) }};
 
-{{ k_boundary(patches, k_inlet) }}
+{{ k_boundary(patches, k_inlet, k_amb | default(none)) }}
 // ************************************************************************* //

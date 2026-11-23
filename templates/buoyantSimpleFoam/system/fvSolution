@@ -97,8 +97,8 @@ solvers
 
 SIMPLE
 {
-    nNonOrthogonalCorrectors 0;   // the cavity block mesh is orthogonal
-    momentumPredictor        no;
+    nNonOrthogonalCorrectors 0;   // the block meshes are orthogonal
+    momentumPredictor        {{ 'yes' if geometry_type == 'plume' else 'no' }};
     pRefCell        0;
     pRefValue       0;
     residualControl

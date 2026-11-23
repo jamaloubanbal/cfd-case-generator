@@ -1,0 +1,79 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// Axisymmetric plume: a {{ plume_angle }}° wedge around the vertical (y) axis.
+// x is the radius, y the height. Source disc of radius {{ source_r }} m at the
+// centre of the floor; the side (x = {{ domain_x }} m) and the top are open.
+// Four blocks: uniform cells over the source (radius × 2 radii high), graded outwards.
+
+convertToMeters 1;
+
+vertices
+(
+{% for v in plume_vertices %}    ({{ v[0] }} {{ v[1] }} {{ v[2] }})   // {{ loop.index0 }}
+{% endfor %});
+
+blocks
+(
+{% for b in plume_blocks %}    {{ b }}
+{% endfor %});
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces ( {{ plume_faces.inlet }} );
+    }
+    floor
+    {
+        type wall;
+        faces ( {{ plume_faces.floor }} );
+    }
+    side
+    {
+        type patch;
+        faces ( {{ plume_faces.side }} );
+    }
+    top
+    {
+        type patch;
+        faces ( {{ plume_faces.top }} );
+    }
+    front
+    {
+        type wedge;
+        faces ( {{ plume_faces.front }} );
+    }
+    back
+    {
+        type wedge;
+        faces ( {{ plume_faces.back }} );
+    }
+    axis
+    {
+        type empty;
+        faces ( {{ plume_faces.axis }} );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// ************************************************************************* //

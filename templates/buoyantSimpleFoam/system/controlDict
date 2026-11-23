@@ -22,7 +22,7 @@ startTime       0;
 
 stopAt          endTime;
 
-endTime         2000;
+endTime         {{ n_iterations | default(2000) }};
 
 deltaT          1;
 

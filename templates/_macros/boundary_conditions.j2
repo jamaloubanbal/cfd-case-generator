@@ -11,7 +11,8 @@
     obstacle    — obstacle surface (treated as wall)
     hot_wall    — heated wall (buoyantSimpleFoam)
     cold_wall   — cooled wall (buoyantSimpleFoam)
-    atmosphere  — free-surface atmosphere (interFoam)
+    atmosphere  — open boundary, inflow or outflow (interFoam atmosphere, plume side)
+    open_top    — open boundary, outflow only (plume top)
     symmetry    — symmetry plane
     frontAndBack — 2-D empty patch
 #}
@@ -40,6 +41,10 @@ boundaryField
 {%- endif %}
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            noSlip;
+{%- elif p.role == 'open_top' %}
+        type            inletOutlet;
+        inletValue      uniform (0 0 0);
+        value           uniform (0 0 0);
 {%- elif p.role == 'atmosphere' %}
         type            pressureInletOutletVelocity;
         value           uniform (0 0 0);
@@ -67,7 +72,7 @@ boundaryField
 {%- elif p.role == 'outlet' %}
         type            fixedValue;
         value           uniform 0;
-{%- elif p.role == 'atmosphere' %}
+{%- elif p.role in ('atmosphere', 'open_top') %}
         type            totalPressure;
         p0              uniform 0;
 {%- elif p.role == 'symmetry' %}
@@ -95,7 +100,7 @@ boundaryField
 {%- elif p.role == 'outlet' %}
         type            fixedValue;
         value           uniform 0;
-{%- elif p.role == 'atmosphere' %}
+{%- elif p.role in ('atmosphere', 'open_top') %}
         type            totalPressure;
         p0              uniform 0;
 {%- elif p.role == 'symmetry' %}
@@ -133,7 +138,7 @@ boundaryField
 {% endmacro %}
 
 {# ── k (turbulent kinetic energy) ─────────────────────────────────────────── #}
-{% macro k_boundary(patches, k_inlet) %}
+{% macro k_boundary(patches, k_inlet, amb=none) %}
 boundaryField
 {
 {% for p in patches %}
@@ -151,10 +156,10 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            kqRWallFunction;
         value           uniform {{ k_inlet }};
-{%- elif p.role == 'atmosphere' %}
+{%- elif p.role in ('atmosphere', 'open_top') %}
         type            inletOutlet;
-        inletValue      uniform {{ k_inlet }};
-        value           uniform {{ k_inlet }};
+        inletValue      uniform {{ k_inlet if amb is none else amb }};
+        value           uniform {{ k_inlet if amb is none else amb }};
 {%- elif p.role == 'symmetry' %}
         type            symmetryPlane;
 {%- endif %}
@@ -164,7 +169,7 @@ boundaryField
 {% endmacro %}
 
 {# ── epsilon (turbulent dissipation) ─────────────────────────────────────── #}
-{% macro epsilon_boundary(patches, eps_inlet) %}
+{% macro epsilon_boundary(patches, eps_inlet, amb=none) %}
 boundaryField
 {
 {% for p in patches %}
@@ -182,10 +187,10 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            epsilonWallFunction;
         value           uniform {{ eps_inlet }};
-{%- elif p.role == 'atmosphere' %}
+{%- elif p.role in ('atmosphere', 'open_top') %}
         type            inletOutlet;
-        inletValue      uniform {{ eps_inlet }};
-        value           uniform {{ eps_inlet }};
+        inletValue      uniform {{ eps_inlet if amb is none else amb }};
+        value           uniform {{ eps_inlet if amb is none else amb }};
 {%- elif p.role == 'symmetry' %}
         type            symmetryPlane;
 {%- endif %}
@@ -206,7 +211,7 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
-{%- elif p.role in ('inlet', 'outlet', 'atmosphere') %}
+{%- elif p.role in ('inlet', 'outlet', 'atmosphere', 'open_top') %}
         type            calculated;
         value           uniform 0;
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
@@ -225,7 +230,7 @@ boundaryField
 {% endmacro %}
 
 {# ── omega (specific dissipation rate, kOmegaSST) ─────────────────────────── #}
-{% macro omega_boundary(patches, omega_inlet) %}
+{% macro omega_boundary(patches, omega_inlet, amb=none) %}
 boundaryField
 {
 {% for p in patches %}
@@ -243,10 +248,10 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            omegaWallFunction;
         value           uniform {{ omega_inlet }};
-{%- elif p.role == 'atmosphere' %}
+{%- elif p.role in ('atmosphere', 'open_top') %}
         type            inletOutlet;
-        inletValue      uniform {{ omega_inlet }};
-        value           uniform {{ omega_inlet }};
+        inletValue      uniform {{ omega_inlet if amb is none else amb }};
+        value           uniform {{ omega_inlet if amb is none else amb }};
 {%- elif p.role == 'symmetry' %}
         type            symmetryPlane;
 {%- endif %}
@@ -297,7 +302,7 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
-{%- elif p.role in ('inlet', 'outlet') %}
+{%- elif p.role in ('inlet', 'outlet', 'atmosphere', 'open_top') %}
         type            calculated;
         value           uniform 0;
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
@@ -313,7 +318,7 @@ boundaryField
 {% endmacro %}
 
 {# ── T buoyant (temperature for buoyantSimpleFoam) ───────────────────────── #}
-{% macro T_buoyant_boundary(patches, T_hot, T_cold, T_initial) %}
+{% macro T_buoyant_boundary(patches, T_hot, T_cold, T_initial, T_inlet=none, T_amb=none) %}
 boundaryField
 {
 {% for p in patches %}
@@ -333,7 +338,11 @@ boundaryField
         type            zeroGradient;
 {%- elif p.role == 'inlet' %}
         type            fixedValue;
-        value           uniform {{ T_initial }};
+        value           uniform {{ T_initial if T_inlet is none else T_inlet }};
+{%- elif p.role in ('atmosphere', 'open_top') %}
+        type            inletOutlet;
+        inletValue      uniform {{ T_initial if T_amb is none else T_amb }};
+        value           uniform {{ T_initial if T_amb is none else T_amb }};
 {%- elif p.role == 'outlet' %}
         type            zeroGradient;
 {%- elif p.role == 'symmetry' %}

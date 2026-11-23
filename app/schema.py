@@ -19,7 +19,7 @@ SOLVERS: tuple[str, ...] = (
 TURB_MODELS: tuple[str, ...] = ("laminar", "kEpsilon", "kOmegaSST", "SpalartAllmaras")
 GEOMETRIES: tuple[str, ...] = (
     "channel", "cavity", "t_junction", "rectangular_obstacle", "backstep",
-    "dambreak", "cylinder", "pipe", "airfoil",
+    "dambreak", "cylinder", "pipe", "airfoil", "plume",
 )
 
 GEOMETRY_PARAM_KEYS: tuple[str, ...] = (
@@ -30,6 +30,7 @@ GEOMETRY_PARAM_KEYS: tuple[str, ...] = (
     "cylinder_radius", "cx", "cy",
     "pipe_radius", "pipe_length",
     "chord", "thickness", "r_far", "wake_length",
+    "source_radius",
 )
 
 _NUM = {"type": "number"}

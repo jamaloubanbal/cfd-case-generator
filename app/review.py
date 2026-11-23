@@ -295,6 +295,10 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
     nu = _nu(case_dir, analysis)
     if model == "laminar" or not walls or not nu:
         return
+    if analysis.get("geometry_type") == "plume":      # the floor only sees slow entrainment
+        r.add("Wall y⁺", "info", "Not assessed: the plume is a free flow; the floor's wall functions "
+                                 "do not affect it.")
+        return
     try:
         U = case.field("U", t)
         k = case.field("k", t) if (case.path / t / "k").exists() else None

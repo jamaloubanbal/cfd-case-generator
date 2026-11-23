@@ -39,6 +39,24 @@ GEOMETRY_SKETCHES: dict[str, tuple[str, str]] = {
     ),
 
     # ------------------------------------------------------------------
+    # plume — axisymmetric wedge: axis on the left, open side and top.
+    # ------------------------------------------------------------------
+    "plume": (
+        """\
+        top (open, outflow)
+ ┊ ↑  ↗            │
+ ┊ ↑ ↗      ←      │
+a┊ ↑↗              │side
+x┊ ↑       ←       │(open)
+i┊ ↑               │
+s┊ ↑      ←        │
+ ┊_↑_______________│
+ inlet    floor (wall)
+ (hot source)""",
+        "Axisymmetric buoyant plume — hot source on the floor, air entrained from the side",
+    ),
+
+    # ------------------------------------------------------------------
     # cavity — square box, hot wall left, cold wall right.
     #   Flow: hot left → air rises on left, crosses top rightward,
     #         descends near cold right, returns along bottom leftward.
@@ -209,6 +227,7 @@ GEOMETRY_LABELS: dict[str, str] = {
     "dambreak":             "Dam-Break Basin",
     "cylinder":             "2-D Cylinder (O-grid)",
     "pipe":                 "Axisymmetric Pipe (Wedge)",
+    "plume":                "Axisymmetric Buoyant Plume (Wedge)",
     "airfoil":              "2-D Airfoil (C/H-grid)",
     "stl_import":           "Custom STL (snappyHexMesh)",
     "imported_mesh":        "Imported SALOME Mesh",

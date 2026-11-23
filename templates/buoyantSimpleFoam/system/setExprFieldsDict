@@ -1,0 +1,29 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setExprFieldsDict;
+}
+
+// Hydrostatic initial pressure of the ambient air, p = p_ref - rho_amb g y. The solver
+// derives p_rgh = p - rho g·h from it, which is then uniform and matches the open
+// boundaries; a uniform p made p_rgh rise with height and drove a spurious inflow.
+expressions
+(
+    p
+    {
+        field       p;
+        dimensions  [1 -1 -2 0 0 0 0];
+        expression  #{ {{ p_ref }} - {{ rho_g }}*pos().y() #};
+    }
+);
+
+// ************************************************************************* //

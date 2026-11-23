@@ -26,7 +26,7 @@ Target: **OpenFOAM v1912** (ESI, openfoam.com), including the Debian/Ubuntu `ope
 | `simpleFoam` | Steady incompressible | channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), STL import (snappyHexMesh) |
 | `pimpleFoam` | Transient incompressible | same as simpleFoam |
 | `rhoSimpleFoam` | Steady compressible (Ma > 0.3) | same as simpleFoam |
-| `buoyantSimpleFoam` | Steady natural convection | differentially heated cavity |
+| `buoyantSimpleFoam` | Steady buoyancy-driven flow | differentially heated cavity; axisymmetric plume from a hot source into open surroundings (wedge, RANS) |
 | `interFoam` | Two-phase free surface (VOF) | dam break |
 
 Flow models: `laminar`, or RANS with `kEpsilon`, `kOmegaSST` or `SpalartAllmaras` (interFoam is
@@ -44,6 +44,7 @@ script. It checks that `blockMesh` / `snappyHexMesh` succeed, `checkMesh` report
 | pimpleFoam (laminar + 3 RANS models) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | rhoSimpleFoam (laminar + 3 RANS models) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | buoyantSimpleFoam (laminar + 3 RANS models) | ✅ | | | | | | | |
+| buoyantSimpleFoam, plume (k-ε) | ✅ | | | | | | | |
 | interFoam | ✅ | | | | | | | |
 | parallel run (decomposePar → mpirun → reconstructPar) | ✅ | | | | | | | |
 
@@ -70,8 +71,17 @@ flowchart LR
 2. **Sanitising.** [`app/sanitize.py`](../app/sanitize.py) checks what a schema cannot, and
    shows the user every correction:
    - viscosities in the wrong units, implausible temperatures or speeds
-   - solver/geometry conflicts; a cavity or dam-break geometry decides the solver, and a
-     natural-convection solver with an inlet velocity becomes simpleFoam
+   - solver/geometry conflicts; a cavity, plume or dam-break geometry decides the solver, a
+     buoyant source in open surroundings ("plume", "vent", "injection"...) becomes the plume
+     geometry even when the model picked the closed cavity, and a natural-convection solver
+     with an inlet velocity (outside a plume) becomes simpleFoam
+   - plumes: one upward source and the ambient temperature, a RANS model, and Sutherland's
+     viscosity law when the description asks for it
+   - for single-box meshes, the domain follows the geometry's dimensions and cell counts
+     written in the description ("80 × 200 cells") are used
+   - what the case cannot represent (a geometry feature, a viscosity law, LES, a transient
+     request on a steady solver) is listed in red before the run, which then needs a
+     confirmation
    - geometry that does not fit its domain
    - inlet velocities that do not point into the domain
    - a Reynolds number that disagrees with U·L/ν: a value stated in the description wins and
@@ -582,5 +592,10 @@ tests_extended/             # extended tests, run manually
 - **Imported meshes.** UNV only (not MED), no free-surface cases, and no automatic y⁺/resolution
   estimate (checkMesh runs instead).
 - **Radiation** is off in `buoyantSimpleFoam` (`radiationProperties` → `none`).
+- **Plumes** are steady RANS: the time-averaged plume, not its puffing. Standard k-ε is known
+  to make round plumes too narrow, with a centreline velocity and temperature above the
+  self-similar correlations. On the default 80 × 200 mesh the far plume needs about 10 000
+  iterations (15 000 are allowed). A transient buoyant solver is not generated: it needs
+  millisecond time steps near the source.
 - **Local LLMs** misread some descriptions (free-surface flows especially); use a cloud model
   or review the analysis.

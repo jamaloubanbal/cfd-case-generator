@@ -25,6 +25,11 @@ boundaryField
     {
 {%- if p.of_type == 'empty' %}
         type            empty;
+{%- elif p.of_type == 'wedge' %}
+        type            wedge;
+{%- elif p.role in ('atmosphere', 'open_top') %}
+        type            calculated;
+        value           uniform {{ p_ref }};
 {%- else %}
         type            zeroGradient;
 {%- endif %}

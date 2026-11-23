@@ -36,6 +36,9 @@ runApplication snappyHexMesh -overwrite
 {% if solver_name == "interFoam" -%}
 runApplication setFields
 {% endif -%}
+{% if geometry_type == "plume" -%}
+runApplication setExprFields
+{% endif -%}
 {% if n_cores > 1 -%}
 runApplication decomposePar
 runParallel {{ solver_name }}

@@ -17,7 +17,7 @@ FoamFile
 
 dimensions      [0 0 -1 0 0 0 0];
 
-internalField   uniform {{ omega_inlet }};
+internalField   uniform {{ omega_amb | default(omega_inlet) }};
 
-{{ omega_boundary(patches, omega_inlet) }}
+{{ omega_boundary(patches, omega_inlet, omega_amb | default(none)) }}
 // ************************************************************************* //

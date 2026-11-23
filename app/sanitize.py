@@ -26,9 +26,9 @@ class AnalysisError(ValueError):
     """The analysis is unusable (e.g. unknown solver) and cannot be repaired."""
 
 
-# Geometry restrictions per solver
-_SOLVER_ONLY_GEOMETRY = {"buoyantSimpleFoam": "cavity", "interFoam": "dambreak"}
-_EXCLUSIVE_GEOMETRIES = {"cavity", "dambreak"}
+# Geometry restrictions: these geometries need one solver, these solvers only fit these
+_GEOMETRY_SOLVER = {"cavity": "buoyantSimpleFoam", "plume": "buoyantSimpleFoam", "dambreak": "interFoam"}
+_SOLVER_GEOMETRIES = {"buoyantSimpleFoam": ("cavity", "plume"), "interFoam": ("dambreak",)}
 
 # Plausible physical ranges (SI units)
 _NU_RANGE = (1e-8, 1e-2)          # m²/s — from gases at high pressure to heavy oils
@@ -91,22 +91,30 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     # models picking the right geometry with the wrong solver more often than the reverse).
     geometry = a.get("geometry_type")
     if geometry not in ("stl_import", "imported_mesh"):          # user-supplied meshes keep their geometry
-        geometry_solver = {g: s for s, g in _SOLVER_ONLY_GEOMETRY.items()}.get(geometry)
+        # A buoyant source in open surroundings is a plume, whatever box the model chose
+        # (a model once made a hot-air plume a side-heated closed cavity).
+        if geometry != "plume" and (solver == "buoyantSimpleFoam" or geometry == "cavity") \
+                and _PLUME.search(description or ""):
+            notes.append(f"The description is a plume from a source, not a closed box — using the "
+                         f"'plume' geometry with buoyantSimpleFoam (instead of {geometry!r}).")
+            geometry, solver = "plume", "buoyantSimpleFoam"
+            a["solver"] = solver
+        geometry_solver = _GEOMETRY_SOLVER.get(geometry)
         # (a cavity with an inlet velocity is forced flow: keep the solver, see below)
         if geometry_solver and solver != geometry_solver and not (
                 geometry == "cavity" and _has_inflow(a)):
             notes.append(f"The '{geometry}' geometry is for {geometry_solver}, not {solver} — "
                          f"using {geometry_solver}.")
             solver = a["solver"] = geometry_solver
-        elif solver == "buoyantSimpleFoam" and _has_inflow(a):
+        elif solver == "buoyantSimpleFoam" and geometry != "plume" and _has_inflow(a):
             notes.append("buoyantSimpleFoam is for natural convection in a closed cavity, but the "
                          "flow has an inlet velocity (forced convection) — using simpleFoam.")
             solver = a["solver"] = "simpleFoam"
-        required = _SOLVER_ONLY_GEOMETRY.get(solver)
-        if required and geometry != required:
-            notes.append(f"{solver} requires the '{required}' geometry (got {geometry!r}).")
-            geometry = required
-        elif not required and (geometry not in GEOMETRIES or geometry in _EXCLUSIVE_GEOMETRIES):
+        allowed = _SOLVER_GEOMETRIES.get(solver)
+        if allowed and geometry not in allowed:
+            notes.append(f"{solver} requires the '{allowed[0]}' geometry (got {geometry!r}).")
+            geometry = allowed[0]
+        elif not allowed and (geometry not in GEOMETRIES or geometry in _GEOMETRY_SOLVER):
             notes.append(f"Geometry {geometry!r} is not available for {solver} — using 'channel'.")
             geometry = "channel"
         a["geometry_type"] = geometry
@@ -185,6 +193,13 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
         elif a.get(key) is not None:
             a[key] = float(a[key])
 
+    # ── Plume: canonical source and ambient; Sutherland viscosity on request ──
+    if a.get("geometry_type") == "plume":
+        _plume_setup(a, notes, description)
+    if re.search(r"sutherland", description or "", re.I) and not is_liquid \
+            and solver == "buoyantSimpleFoam":
+        a["fluid"]["sutherland"] = True
+
     # ── Inlet velocities must point into the domain ──────────────────────────
     _fix_inlet_directions(a, notes)
 
@@ -194,7 +209,7 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
 
     # ── Reynolds number: consistent with U·L/ν and with the user's request ───
     a["Re"] = _consistent_reynolds(a, solver, char_len, nu, description, notes)
-    if solver == "buoyantSimpleFoam":
+    if solver == "buoyantSimpleFoam" and a.get("geometry_type") == "cavity":
         _consistent_rayleigh(a, description, nu, notes)
 
     # ── Flow model must match the regime (only where Re leaves no doubt) ─────
@@ -238,6 +253,60 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     return a, notes
 
 
+# ── Plume ────────────────────────────────────────────────────────────────────
+
+def _plume_setup(a: dict, notes: list[str], description: str | None = None) -> None:
+    """One upward source (inlet: U = [0, w, 0], T) and the ambient temperature (T_ref).
+
+    Models describe plumes with whatever patches they know (hotWall/coldWall, a sideways
+    inlet...); the plume geometry has a fixed set, so only the two states are kept."""
+    bcs = a.get("boundary_conditions") or []
+    inlet = next((b for b in bcs if is_inlet_name(b.get("patch_name"))), None)
+    temps = [(b.get("patch_name", "").lower(), b["values"]["T"]) for b in bcs if "T" in b.get("values", {})]
+    t_src = (inlet or {}).get("values", {}).get("T")
+    if t_src is None:
+        hot = [t for n, t in temps if "hot" in n or "source" in n]
+        t_src = hot[0] if hot else (max(t for _, t in temps) if temps else None)
+    t_amb = _to_float(a.get("T_ref"))
+    if t_amb is None:
+        cold = [t for n, t in temps if t != t_src]
+        t_amb = min(cold) if cold else 293.15
+    if t_src is None:
+        t_src = t_amb + 50.0
+        notes.append(f"No source temperature given — assuming {t_src:g} K.")
+    U = (inlet or {}).get("values", {}).get("U") or [0.0, 0.0, 0.0]
+    w = math.sqrt(sum(float(c) ** 2 for c in U))
+    sideways = w > 1e-6 and abs(float(U[1])) < 0.99 * w
+    if w < 1e-6:
+        w = 0.1
+        notes.append("No source velocity given — assuming 0.1 m/s.")
+    elif not re.search(r"\d\s*(?:m/s|m s-1|m\.s-1|cm/s)", description or ""):
+        notes.append(f"The description gives no source velocity — the model assumed {w:g} m/s; "
+                     "state it to change it.")
+    if sideways:
+        notes.append(f"The plume source blows upwards: using U = (0, {w:g}, 0) m/s.")
+    a["boundary_conditions"] = [
+        {"patch_name": "inlet", "type": "patch", "values": {"U": [0.0, w, 0.0], "T": float(t_src)}},
+        {"patch_name": "ambient", "type": "patch", "values": {"T": float(t_amb)}},
+    ]
+    a["T_ref"] = float(t_amb)
+    gp = a.setdefault("geometry_params", {}) if isinstance(a.get("geometry_params"), dict) else {}
+    a["geometry_params"] = gp
+    r0 = _to_float(gp.get("source_radius"))
+    if not r0 or r0 <= 0:
+        H = _to_float(gp.get("channel_height")) or 3.0
+        L = _to_float(a.get("characteristic_length"))
+        r0 = L / 2 if L and L / 2 <= H / 20 else H / 100
+        gp["source_radius"] = r0
+        notes.append(f"No source radius given — assuming {r0:g} m.")
+    a["characteristic_length"] = 2 * r0              # Re and the generator's defaults use the diameter
+    if a.get("turb_model") not in ("kEpsilon", "kOmegaSST"):
+        notes.append(f"A steady plume needs a k-ε or k-ω SST model (got {a.get('turb_model')}) — "
+                     "using kEpsilon: the plume becomes turbulent a few diameters above the source.")
+        a["turb_model"] = "kEpsilon"
+    a["is_transient"] = False
+
+
 # ── Domain and cell counts of single-box meshes ──────────────────────────────
 
 _SINGLE_BOX = ("channel", "cavity", "dambreak")
@@ -263,6 +332,15 @@ def _consistent_domain(a: dict, description: str | None, notes: list[str]) -> No
     ``suggested_mesh`` must agree with its ``geometry_params`` and with cell counts the
     user wrote. (A model once put the requested 1 m × 3 m in geometry_params and
     20 m × 10 m in suggested_mesh; the generator used the latter.)"""
+    if a.get("geometry_type") == "plume":
+        mesh = a["suggested_mesh"] = dict(a.get("suggested_mesh") or {})
+        cells = stated_cells(description)
+        for k in ("nx", "ny", "domain_x", "domain_y"):   # the plume mesh is built from geometry_params
+            mesh.pop(k, None)
+        if cells:
+            mesh["nx"], mesh["ny"] = cells
+            notes.append(f"Plume mesh: {cells[0]} radial × {cells[1]} vertical cells, as described.")
+        return
     if a.get("geometry_type") not in _SINGLE_BOX:
         return
     mesh = a["suggested_mesh"] = dict(a.get("suggested_mesh") or {})
@@ -318,14 +396,14 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
     geometry = a.get("geometry_type")
     own_mesh = geometry in ("stl_import", "imported_mesh", "t_junction")   # (its branch is an inlet)
     m = _PLUME.search(text)
-    if m and not own_mesh:
+    if m and not own_mesh and geometry != "plume":
         shape = _GEOMETRY_WORDS.get(geometry, f"the built-in '{geometry}' geometry")
         out.append(f"**Geometry:** the description mentions a {m.group(1).lower()}, but no built-in "
                    f"geometry has one; the case uses {shape} instead. To model it, mesh your domain "
                    "in SALOME with an `inlet` group on the opening and import it.")
-    if re.search(r"sutherland", text, re.I):
-        out.append("**Viscosity:** Sutherland's law is not supported; the case uses a constant "
-                   "viscosity.")
+    if re.search(r"sutherland", text, re.I) and not (a.get("fluid") or {}).get("sutherland"):
+        out.append("**Viscosity:** Sutherland's law is only available for buoyant (heated) gas "
+                   "flows; this case uses a constant viscosity.")
     if re.search(r"\b(LES|DNS|large[- ]eddy|direct numerical)\b", text, re.I):
         out.append(f"**Turbulence:** LES and DNS are not supported; the case uses "
                    f"{a.get('turb_model', 'a RANS model')}.")

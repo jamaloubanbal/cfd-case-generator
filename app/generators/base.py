@@ -151,6 +151,78 @@ def _both_grading_str(domain_h: float, n_cells: int, y1: float) -> str:
     return f"((0.5 0.5 {r:.4g})(0.5 0.5 {inv_r:.4g}))"
 
 
+def _expansion_ratio(length: float, n: int, first: float) -> float:
+    """blockMesh expansion ratio (last cell / first cell) for *n* cells over *length*
+    whose first cell is *first* long (geometric progression; 1 if uniform cells suffice)."""
+    if n * first >= length:
+        return 1.0
+    lo, hi = 1.0 + 1e-12, 2.0
+    while first * (hi ** n - 1) / (hi - 1) < length:
+        hi *= 2
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if first * (mid ** n - 1) / (mid - 1) < length else (lo, mid)
+    return lo ** (n - 1)
+
+
+def plume_mesh(analysis: dict, char_len: float, refine: float = 1.0) -> dict:
+    """Four-block wedge for the axisymmetric plume (x = radius, y = height).
+
+    Uniform square cells cover the source (radius r0, height 2·r0); beyond, the cells
+    grow geometrically to the open side and top. Cell counts: ``nx`` radial and ``ny``
+    vertical in total (default 80 × 200, a quarter of the radial cells over the source)."""
+    gp = analysis.get("geometry_params") or {}
+    mesh = analysis.get("suggested_mesh") or {}
+    r0 = float(gp.get("source_radius") or char_len / 2)
+    H = float(gp.get("channel_height") or 100 * r0)
+    R = float(gp.get("channel_length") or H / 3)
+    R, H = max(R, 4 * r0), max(H, 8 * r0)
+    nx = int(mesh.get("nx") or round(80 * refine))
+    ny = int(mesh.get("ny") or round(200 * refine))
+    n_src = max(4, nx // 4)
+    n_out, n_low = max(4, nx - n_src), 2 * n_src
+    n_up = max(8, ny - n_low)
+    d = r0 / n_src
+    g_r, g_z = _expansion_ratio(R - r0, n_out, d), _expansion_ratio(H - 2 * r0, n_up, d)
+    half = math.radians(0.5)                      # 1° wedge
+    X, Y = (0.0, r0, R), (0.0, 2 * r0, H)
+    verts, index = [], {}
+
+    def v(i, j, s):                               # s = 0: back (z < 0), 1: front
+        key = (i, j, 0 if i == 0 else s)          # axis vertices are shared
+        if key not in index:
+            index[key] = len(verts)
+            x = X[i]
+            verts.append((round(x * math.cos(half), 10), round(Y[j], 10),
+                          round((1 if s else -1) * x * math.sin(half), 10)))
+        return index[key]
+
+    def face(*a):
+        return "(" + " ".join(map(str, a)) + ")"
+
+    blocks = []
+    for j, (nz, gz) in enumerate(((n_low, 1.0), (n_up, g_z))):
+        for i, (nr, gr) in enumerate(((n_src, 1.0), (n_out, g_r))):
+            hv = [v(i, j, 0), v(i + 1, j, 0), v(i + 1, j + 1, 0), v(i, j + 1, 0),
+                  v(i, j, 1), v(i + 1, j, 1), v(i + 1, j + 1, 1), v(i, j + 1, 1)]
+            blocks.append(f"hex ({' '.join(map(str, hv))}) ({nr} {nz} 1) simpleGrading ({gr:.6g} {gz:.6g} 1)")
+    faces = {
+        "inlet": face(v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1)),
+        "floor": face(v(1, 0, 0), v(2, 0, 0), v(2, 0, 1), v(1, 0, 1)),
+        "side": " ".join(face(v(2, j, 0), v(2, j + 1, 0), v(2, j + 1, 1), v(2, j, 1)) for j in (0, 1)),
+        "top": " ".join(face(v(i, 2, 0), v(i, 2, 1), v(i + 1, 2, 1), v(i + 1, 2, 0)) for i in (0, 1)),
+        "front": " ".join(face(v(i, j, 1), v(i + 1, j, 1), v(i + 1, j + 1, 1), v(i, j + 1, 1))
+                          for i in (0, 1) for j in (0, 1)),
+        "back": " ".join(face(v(i, j, 0), v(i, j + 1, 0), v(i + 1, j + 1, 0), v(i + 1, j, 0))
+                         for i in (0, 1) for j in (0, 1)),
+        "axis": " ".join(face(v(0, j, 0), v(0, j + 1, 0), v(0, j + 1, 1), v(0, j, 1)) for j in (0, 1)),
+    }
+    return {"plume_vertices": verts, "plume_blocks": blocks, "plume_faces": faces, "plume_angle": 1,
+            "source_r": round(r0, 8), "domain_x": round(R, 8), "domain_y": round(H, 8),
+            "domain_z": round(2 * R * math.sin(half), 8), "nx": n_src + n_out, "ny": n_low + n_up,
+            "_y1_actual": round(d, 8)}
+
+
 def _decomposition_split(n_cores: int) -> tuple[int, int, int]:
     """Split *n_cores* into (nx, ny, 1) subdomains for hierarchical decomposition.
 
@@ -259,6 +331,16 @@ GEOMETRY_PATCHES: dict[str, list[dict]] = {
         {"name": "inlet",   "of_type": "patch",  "role": "inlet"},
         {"name": "outlet",  "of_type": "patch",  "role": "outlet"},
         {"name": "wall",    "of_type": "wall",   "role": "wall"},
+        {"name": "axis",    "of_type": "empty",  "role": "frontAndBack"},
+        {"name": "front",   "of_type": "wedge",  "role": "wedge"},
+        {"name": "back",    "of_type": "wedge",  "role": "wedge"},
+    ],
+    # Axisymmetric buoyant plume — wedge around the vertical axis, source on the floor
+    "plume": [
+        {"name": "inlet",   "of_type": "patch",  "role": "inlet"},
+        {"name": "floor",   "of_type": "wall",   "role": "wall"},
+        {"name": "side",    "of_type": "patch",  "role": "atmosphere"},
+        {"name": "top",     "of_type": "patch",  "role": "open_top"},
         {"name": "axis",    "of_type": "empty",  "role": "frontAndBack"},
         {"name": "front",   "of_type": "wedge",  "role": "wedge"},
         {"name": "back",    "of_type": "wedge",  "role": "wedge"},
@@ -982,6 +1064,9 @@ class BaseCaseGenerator(ABC):
                 af_grad_upper=af_grad_upper,
                 af_grad_lower=af_grad_lower,
             )
+
+        elif geometry_type == "plume":
+            ctx.update(plume_mesh(analysis, char_len, f))
 
         elif geometry_type == "imported_mesh":
             # Sizes from the mesh bounding box (used by sampling dictionaries and checks)

@@ -18,7 +18,7 @@ thermoType
 {
     type            heRhoThermo;
     mixture         pureMixture;
-    transport       const;
+    transport       {{ 'sutherland' if sutherland | default(false) else 'const' }};
     thermo          hConst;
     equationOfState perfectGas;
     specie          specie;
@@ -41,8 +41,13 @@ mixture
 
     transport
     {
+{%- if sutherland | default(false) %}
+        As          {{ sutherland_As }};   // mu = As sqrt(T) / (1 + Ts/T)
+        Ts          {{ sutherland_Ts }};
+{%- else %}
         mu          {{ mu }};
         Pr          0.713;
+{%- endif %}
     }
 }
 
