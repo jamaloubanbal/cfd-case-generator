@@ -44,7 +44,7 @@ script. It checks that `blockMesh` / `snappyHexMesh` succeed, `checkMesh` report
 | pimpleFoam (laminar + 3 RANS models) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | rhoSimpleFoam (laminar + 3 RANS models) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | buoyantSimpleFoam (laminar + 3 RANS models) | ✅ | | | | | | | |
-| buoyantSimpleFoam, plume (k-ε) | ✅ | | | | | | | |
+| buoyantSimpleFoam, plume (k-ω SST) | ✅ | | | | | | | |
 | interFoam | ✅ | | | | | | | |
 | parallel run (decomposePar → mpirun → reconstructPar) | ✅ | | | | | | | |
 
@@ -75,8 +75,8 @@ flowchart LR
      buoyant source in open surroundings ("plume", "vent", "injection"...) becomes the plume
      geometry even when the model picked the closed cavity, and a natural-convection solver
      with an inlet velocity (outside a plume) becomes simpleFoam
-   - plumes: one upward source and the ambient temperature, a RANS model, and Sutherland's
-     viscosity law when the description asks for it
+   - plumes: one upward source and the ambient temperature, k-ω SST (k-ε on request), and
+     Sutherland's viscosity law when the description asks for it
    - for single-box meshes, the domain follows the geometry's dimensions and cell counts
      written in the description ("80 × 200 cells") are used
    - what the case cannot represent (a geometry feature, a viscosity law, LES, a transient
@@ -592,9 +592,9 @@ tests_extended/             # extended tests, run manually
 - **Imported meshes.** UNV only (not MED), no free-surface cases, and no automatic y⁺/resolution
   estimate (checkMesh runs instead).
 - **Radiation** is off in `buoyantSimpleFoam` (`radiationProperties` → `none`).
-- **Plumes** are steady RANS: the time-averaged plume, not its puffing. Standard k-ε is known
-  to make round plumes too narrow, with a centreline velocity and temperature above the
-  self-similar correlations. On the default 80 × 200 mesh the far plume needs about 10 000
+- **Plumes** are steady RANS: the time-averaged plume, not its puffing. RANS models make round
+  plumes too narrow, with a centreline velocity and temperature above the self-similar
+  correlations; k-ω SST (the default) less so than standard k-ε. On the default 80 × 200 mesh the far plume needs about 10 000
   iterations (15 000 are allowed). A transient buoyant solver is not generated: it needs
   millisecond time steps near the source.
 - **Local LLMs** misread some descriptions (free-surface flows especially); use a cloud model

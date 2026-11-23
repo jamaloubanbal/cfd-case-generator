@@ -1,1 +1,51 @@
-{"description": "A hot air plume: air at 500 K rises from a round vent of 4 cm radius at 0.5 m/s into still air at 293 K. Domain 1.2 m radius and 3 m high. Air viscosity follows Sutherland's law.", "analysis": {"solver": "buoyantSimpleFoam", "fluid": {"name": "air", "nu": 1.5e-05, "rho": 1.2, "sutherland": true}, "boundary_conditions": [{"patch_name": "inlet", "type": "patch", "values": {"U": [0.0, 0.5, 0.0], "T": 500.0}}, {"patch_name": "ambient", "type": "patch", "values": {"T": 293.0}}], "suggested_mesh": {"type": "blockMesh"}, "characteristic_length": 0.08, "characteristic_velocity": 0.5, "T_ref": 293.0, "p_ref": 101325.0, "turb_model": "kEpsilon", "geometry_type": "plume", "geometry_params": {"channel_length": 1.2, "channel_height": 3.0, "source_radius": 0.04}, "is_transient": false, "Re": 100000.0, "warnings": [], "unsupported": []}}
+{
+  "description": "A hot air plume: air at 500 K rises from a round vent of 4 cm radius at 0.5 m/s into still air at 293 K. Domain 1.2 m radius and 3 m high. Air viscosity follows Sutherland's law.",
+  "analysis": {
+    "solver": "buoyantSimpleFoam",
+    "fluid": {
+      "name": "air",
+      "nu": 1.5e-05,
+      "rho": 1.2,
+      "sutherland": true
+    },
+    "boundary_conditions": [
+      {
+        "patch_name": "inlet",
+        "type": "patch",
+        "values": {
+          "U": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "T": 500.0
+        }
+      },
+      {
+        "patch_name": "ambient",
+        "type": "patch",
+        "values": {
+          "T": 293.0
+        }
+      }
+    ],
+    "suggested_mesh": {
+      "type": "blockMesh"
+    },
+    "characteristic_length": 0.08,
+    "characteristic_velocity": 0.5,
+    "T_ref": 293.0,
+    "p_ref": 101325.0,
+    "turb_model": "kOmegaSST",
+    "geometry_type": "plume",
+    "geometry_params": {
+      "channel_length": 1.2,
+      "channel_height": 3.0,
+      "source_radius": 0.04
+    },
+    "is_transient": false,
+    "Re": 2666.6666666666665,
+    "warnings": [],
+    "unsupported": []
+  }
+}

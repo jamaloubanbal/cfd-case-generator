@@ -93,7 +93,7 @@ Solver choice:
   "cavity" for natural convection in a closed box (give hotWall/coldWall T values), and
   "plume" for hot (or light) gas rising from a round source, vent, hole or nozzle into open
   surroundings: give the inlet patch its U (upwards, [0, w, 0]) and T, and an "ambient"
-  patch with the surrounding T.
+  patch with the surrounding T. Plumes use kOmegaSST.
 - interFoam: two-phase liquid/gas free-surface flow. Always uses the "dambreak" geometry;
   add an atmosphere patch for the open top.
 

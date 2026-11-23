@@ -111,12 +111,12 @@ def _case_matrix() -> list[tuple[str, str, dict]]:
 
     # Buoyant plume: axisymmetric wedge, open side and top, hydrostatic start (setExprFields)
     a = copy.deepcopy(BSF_ANALYSIS)
-    a.update(geometry_type="plume", turb_model="kEpsilon", characteristic_length=0.08, T_ref=293.0,
+    a.update(geometry_type="plume", turb_model="kOmegaSST", characteristic_length=0.08, T_ref=293.0,
              geometry_params={"source_radius": 0.04, "channel_length": 1.2, "channel_height": 3.0},
              boundary_conditions=[
                  {"patch_name": "inlet", "type": "patch", "values": {"U": [0.0, 0.5, 0.0], "T": 500.0}},
                  {"patch_name": "ambient", "type": "patch", "values": {"T": 293.0}}])
-    cases.append(("buoyantSimpleFoam-plume-kEpsilon", "buoyantSimpleFoam", a))
+    cases.append(("buoyantSimpleFoam-plume-kOmegaSST", "buoyantSimpleFoam", a))
     # Parallel run (decomposePar → mpirun → reconstructPar)
     if shutil.which("mpirun"):
         a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)

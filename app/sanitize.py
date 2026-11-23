@@ -300,10 +300,13 @@ def _plume_setup(a: dict, notes: list[str], description: str | None = None) -> N
         gp["source_radius"] = r0
         notes.append(f"No source radius given — assuming {r0:g} m.")
     a["characteristic_length"] = 2 * r0              # Re and the generator's defaults use the diameter
-    if a.get("turb_model") not in ("kEpsilon", "kOmegaSST"):
-        notes.append(f"A steady plume needs a k-ε or k-ω SST model (got {a.get('turb_model')}) — "
-                     "using kEpsilon: the plume becomes turbulent a few diameters above the source.")
-        a["turb_model"] = "kEpsilon"
+    # k-ω SST unless k-ε is asked for: on a round-plume benchmark both made the plume too
+    # narrow, SST less so (centreline velocity +21 % vs +28 %, temperature +67 % vs +82 %).
+    wants_ke = re.search(r"k\s*[-−–]?\s*(?:ε|epsilon)", description or "", re.I)
+    if a.get("turb_model") != "kOmegaSST" and not (wants_ke and a.get("turb_model") == "kEpsilon"):
+        notes.append(f"Plume turbulence: k-ω SST instead of {a.get('turb_model')} — it spreads round "
+                     "plumes more realistically than k-ε (ask for k-ε in the description to keep it).")
+        a["turb_model"] = "kOmegaSST"
     a["is_transient"] = False
 
 
