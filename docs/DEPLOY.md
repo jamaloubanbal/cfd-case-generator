@@ -37,12 +37,14 @@ docker run --rm -v "$PWD/out:/out" cfd-case-generator \
 A free CPU Space (2 vCPU, 16 GB) runs the quick checks in seconds and the 2-D cases in minutes.
 
 1. On huggingface.co: **New Space**, SDK **Docker** (blank template), hardware **CPU basic**.
-2. Push this repository to the Space, with a Space README in place of the GitHub one (a Space
-   reads its settings from the README's front matter):
+2. Push only what the image needs (the Hub refuses binary files such as the README's PNGs and
+   GIFs unless they go through its Xet storage), with a Space README (a Space reads its settings
+   from the README's front matter):
 
    ```bash
    git clone https://huggingface.co/spaces/<you>/<space> ../space
-   git archive HEAD | tar -x -C ../space
+   git archive HEAD Dockerfile .dockerignore docker app templates examples requirements.txt LICENSE \
+       | tar -x -C ../space
    cd ../space
    cat > README.md <<'MD'
    ---
@@ -61,8 +63,9 @@ A free CPU Space (2 vCPU, 16 GB) runs the quick checks in seconds and the 2-D ca
    git add -A && git commit -m "Deploy" && git push
    ```
 
-   (A Space rejects files over 10 MB without Git LFS; the GIFs in `docs/` are smaller, but you
-   can also delete `docs/` before committing, since the image does not use it.)
+   `git push` asks for your Hugging Face user name and, as password, an access token with
+   **write** permission (huggingface.co → Settings → Access Tokens). To update the Space later,
+   repeat the `git archive` line (it overwrites the files) and commit and push again.
 3. In the Space **Settings → Variables and secrets**:
    - `CFD_RUN_TIMEOUT` = `600` (variable) keeps one visitor from holding the CPU for long.
    - An API key as a **secret** only if you accept that every visitor uses it (and its
