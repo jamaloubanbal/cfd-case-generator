@@ -19,5 +19,5 @@ dimensions      [0 2 -1 0 0 0 0];
 
 internalField   uniform 0;
 
-{{ nut_boundary(patches, turb_model) }}
+{{ nut_boundary(patches, turb_model, wall_roughness | default(none)) }}
 // ************************************************************************* //

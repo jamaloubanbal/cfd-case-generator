@@ -35,6 +35,8 @@ def render_analysis_summary(analysis: dict, notes: list[str]) -> None:
         })
         if analysis.get("Re") is not None:
             st.markdown(f"**Reynolds number:** `{analysis['Re']:.4g}`")
+        if analysis.get("wall_roughness"):
+            st.markdown(f"**Wall roughness:** k_s = `{analysis['wall_roughness'] * 1e3:.3g} mm`")
         st.markdown(f"**Flow regime:** {'Transient' if analysis.get('is_transient') else 'Steady-state'}")
 
     with col2:

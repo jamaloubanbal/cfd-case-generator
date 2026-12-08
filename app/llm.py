@@ -72,6 +72,8 @@ Field meanings:
   patch names inlet1 (main inlet) and inlet2 (branch inlet, flow enters in -y).
 - characteristic_length [m] (e.g. cylinder diameter, chord, cavity height) and
   characteristic_velocity [m/s]; Re and Ma based on them (null if not applicable).
+- wall_roughness [m]: equivalent sand-grain roughness height k_s of the walls for turbulent
+  flow (e.g. commercial steel 4.5e-5, cast iron 2.6e-4, concrete 1e-3); null for smooth walls.
 - T_ref [K] and p_ref [Pa]: freestream temperature and outlet pressure (required for
   rhoSimpleFoam, null otherwise unless known).
 - geometry_params: lengths in metres for the chosen geometry only; null for anything not

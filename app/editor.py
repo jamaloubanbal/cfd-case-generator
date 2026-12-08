@@ -88,6 +88,8 @@ def apply_overrides(analysis: dict, overrides: dict) -> dict:
     turb = overrides.get("turb_model")
     if turb is not None:
         a["turb_model"] = turb
+    if "wall_roughness" in overrides:
+        a["wall_roughness"] = overrides["wall_roughness"]
 
     # ── Mesh parameters (forwarded via suggested_mesh) ───────────────────────
     # BaseCaseGenerator._mesh_overrides() reads these: nx/ny/domain_x/domain_y

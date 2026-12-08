@@ -67,6 +67,15 @@ def render_parameter_editor(analysis: dict) -> dict:
             else:
                 st.markdown("*interFoam uses a laminar model.*")
 
+        if solver != "interFoam":
+            r1, _ = st.columns([1, 2])
+            r1.number_input("Wall roughness k_s (mm), 0 = smooth", min_value=0.0, max_value=100.0,
+                            value=float(analysis.get("wall_roughness") or 0.0) * 1e3, step=0.01,
+                            format="%.3g", key="pe_roughness_mm",
+                            help="Equivalent sand-grain height (commercial steel ≈ 0.045 mm, cast iron ≈ "
+                                 "0.26 mm, concrete ≈ 1 mm). Turbulent flow only: laminar friction "
+                                 "does not depend on it.")
+
         if analysis.get("geometry_type") == "imported_mesh":
             st.markdown("**Mesh**")
             st.caption("Mesh imported from SALOME: change it in SALOME and import it again.")
@@ -91,6 +100,8 @@ def render_parameter_editor(analysis: dict) -> dict:
 
     overrides = {out: st.session_state[key] for key, out in _OVERRIDE_KEYS.items()
                  if key in st.session_state}
+    if "pe_roughness_mm" in st.session_state:
+        overrides["wall_roughness"] = st.session_state["pe_roughness_mm"] * 1e-3 or None
     if "pe_snappy_max_cells_m" in st.session_state:
         overrides["snappy_max_cells"] = int(st.session_state["pe_snappy_max_cells_m"] * 1e6)
     # nx/ny/domain only apply to single-block meshes; drop stale values otherwise

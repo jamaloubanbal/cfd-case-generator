@@ -213,7 +213,7 @@ boundaryField
 
 {# ── nut (turbulent kinematic viscosity) ─────────────────────────────────── #}
 {# turb_model: 'kEpsilon' | 'kOmegaSST' | 'SpalartAllmaras'                  #}
-{% macro nut_boundary(patches, turb_model='kEpsilon') %}
+{% macro nut_boundary(patches, turb_model='kEpsilon', ks=none) %}
 boundaryField
 {
 {% for p in patches %}
@@ -225,6 +225,20 @@ boundaryField
         type            wedge;
 {%- elif p.role in ('inlet', 'outlet', 'atmosphere', 'open_top', 'freestream') %}
         type            calculated;
+        value           uniform 0;
+{%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') and ks %}
+{%- if turb_model == 'SpalartAllmaras' %}
+        type            nutURoughWallFunction;   // sand-grain roughness
+        roughnessHeight {{ ks }};
+        roughnessConstant 0.4;
+        roughnessFactor 1;
+{%- else %}
+        type            nutkRoughWallFunction;   // sand-grain roughness
+        Ks              uniform {{ ks }};
+        // 0.4 instead of the usual 0.5: on rough pipes (k_s/D = 0.01) 0.5 gave friction
+        // factors ~10 % above Colebrook and 0.3 about 7 % below
+        Cs              uniform 0.4;
+{%- endif %}
         value           uniform 0;
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
 {%- if turb_model == 'SpalartAllmaras' %}

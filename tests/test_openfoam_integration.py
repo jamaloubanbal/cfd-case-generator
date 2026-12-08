@@ -131,6 +131,11 @@ def _case_matrix() -> list[tuple[str, str, dict]]:
              fluid={"name": "fluid", "nu": 1e-6, "rho": 1.0}, geometry_params={"channel_length": 0.05},
              boundary_conditions=[{"patch_name": "inlet", "type": "fixedValue", "values": {"U": [0.1, 0.0, 0.0]}}])
     cases.append(("simpleFoam-flat_plate-laminar", "simpleFoam", a))
+    # Rough walls: nutkRoughWallFunction, wall cells above the roughness
+    a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+    a.update({k: copy.deepcopy(PIPE_ANALYSIS[k]) for k in _GEOMETRY_KEYS if k in PIPE_ANALYSIS})
+    a.update(turb_model="kEpsilon", wall_roughness=0.1 * float(a.get("characteristic_length") or 0.1) / 100)
+    cases.append(("simpleFoam-pipe-rough_wall", "simpleFoam", a))
     # Parallel run (decomposePar → mpirun → reconstructPar)
     if shutil.which("mpirun"):
         a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)

@@ -91,6 +91,7 @@ ANALYSIS_SCHEMA: dict = _obj({
     "Ma": _NULLABLE_NUM,
     "T_ref": _NULLABLE_NUM,
     "p_ref": _NULLABLE_NUM,
+    "wall_roughness": _NULLABLE_NUM,
     "turb_model": {"type": "string", "enum": list(TURB_MODELS)},
     "geometry_type": {"type": "string", "enum": list(GEOMETRIES)},
     "geometry_params": _obj({k: _NULLABLE_NUM for k in GEOMETRY_PARAM_KEYS}),

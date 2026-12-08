@@ -269,6 +269,9 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
         a.get("geometry_params"), a.get("geometry_type"), char_len, notes,
     )
 
+    # ── Wall roughness (sand-grain height) for turbulent flow ────────────────
+    a["wall_roughness"] = _roughness(a, description, notes)
+
     # ── Single-box meshes: domain from the geometry, cell counts from the description ─
     _consistent_domain(a, description, notes)
 
@@ -280,6 +283,56 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
 
 _FLAT_PLATE = re.compile(r"\bflat[- ]plate\b|\bblasius\b|\bboundary[- ]layer (?:on|over|along) a (?:flat |thin )?plate\b"
                          r"|\bzero[- ]pressure[- ]gradient boundary[- ]layer\b", re.I)
+
+
+# ── Wall roughness ───────────────────────────────────────────────────────────
+
+_NUM = r"(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)"
+_ROUGH_ABS = re.compile(r"(?:roughness(?: height)?|\bk_?s\b|sand[- ]grain(?: height)?)\s*(?:of|=|:|is|≈|~)?\s*"
+                        + _NUM + r"\s*(mm|µm|um|microns?|cm|m)\b", re.I)
+_ROUGH_REL = re.compile(r"(?:relative roughness|[εe]\s*/\s*D|k_?s\s*/\s*D)\s*(?:of|=|:|is|≈|~)?\s*" + _NUM, re.I)
+_UNIT = {"mm": 1e-3, "µm": 1e-6, "um": 1e-6, "micron": 1e-6, "microns": 1e-6, "cm": 1e-2, "m": 1.0}
+# equivalent sand-grain roughness of common pipe and duct surfaces [m] (Moody / White tables)
+_MATERIALS = (
+    (r"riveted steel", 3e-3), (r"concrete", 1e-3), (r"\bwood(?:en)?\b|wood stave", 5e-4),
+    (r"cast iron", 2.6e-4), (r"galvani[sz]ed", 1.5e-4), (r"commercial steel|carbon steel|welded steel", 4.5e-5),
+    (r"stainless steel", 1.5e-5), (r"drawn tubing|\bPVC\b|plastic|glass|copper", 1.5e-6),
+)
+
+
+def _roughness(a: dict, description: str | None, notes: list[str]) -> float | None:
+    """Equivalent sand-grain height k_s [m]: a height or relative roughness written in the
+    description, else a named material, else the model's value; none for laminar flow."""
+    text = description or ""
+    L = _to_float(a.get("characteristic_length")) or 1.0
+    ks, src = None, None
+    m = _ROUGH_ABS.search(text)
+    if m:
+        ks, src = float(m.group(1)) * _UNIT[m.group(2).lower()], f"“{m.group(0).strip()}”"
+    elif (m := _ROUGH_REL.search(text)):
+        ks, src = float(m.group(1)) * L, f"relative roughness {m.group(1)} × {L:g} m"
+    else:
+        for pattern, value in _MATERIALS:
+            if (m := re.search(pattern, text, re.I)):
+                ks, src = value, m.group(0)
+                break
+    model = _to_float(a.get("wall_roughness"))
+    if ks is None and model and model > 0:
+        ks, src = model, "the model's estimate"
+    if not ks or ks <= 0:
+        return None
+    if a.get("turb_model") == "laminar":
+        notes.append(f"Wall roughness ({src}) ignored: it does not change laminar friction.")
+        return None
+    if ks > 0.1 * L:
+        notes.append(f"Wall roughness {ks:g} m is more than 10 % of the {L:g} m length scale — "
+                     f"reduced to {0.1 * L:g} m.")
+        ks = 0.1 * L
+    if ks < 2e-6:
+        notes.append(f"Wall roughness {ks * 1e6:.1f} µm ({src}): hydraulically smooth — smooth walls used.")
+        return None
+    notes.append(f"Rough walls: k_s = {ks * 1e3:.3g} mm ({src}).")
+    return ks
 
 
 # ── Lid-driven cavity ───────────────────────────────────────────────────────
@@ -356,7 +409,7 @@ def _plume_setup(a: dict, notes: list[str], description: str | None = None) -> N
     if w < 1e-6:
         w = 0.1
         notes.append("No source velocity given — assuming 0.1 m/s.")
-    elif not re.search(r"\d\s*(?:m/s|m s-1|m\.s-1|cm/s)", description or ""):
+    elif description and not re.search(r"\d\s*(?:m/s|m s-1|m\.s-1|cm/s)", description):
         notes.append(f"The description gives no source velocity — the model assumed {w:g} m/s; "
                      "state it to change it.")
     if sideways:

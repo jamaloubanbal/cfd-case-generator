@@ -108,6 +108,9 @@ def run_checks(analysis: dict) -> list[dict]:
     ):
         checks.append(_check_yplus(float(Re), inlet_speed, nu, mp, turb))
 
+    if analysis.get("wall_roughness") and Re and inlet_speed > 1e-9 and turb != "laminar":
+        checks.append(_check_roughness(float(analysis["wall_roughness"]), float(Re), inlet_speed, nu))
+
     # ── 4. Courant number (transient solvers only) ───────────────────────────
     if is_transient:
         checks.append(_check_cfl(inlet_speed, mp))
@@ -173,6 +176,18 @@ def _check_reynolds(Re: float, solver: str, turb: str, geometry: str) -> dict:
         f"Turbulent regime ({re_str})",
         f"Re is well inside the turbulent range and {turb} is an appropriate model.",
     )
+
+
+def _check_roughness(ks: float, Re: float, inlet_speed: float, nu: float) -> dict:
+    """Roughness regime from k_s⁺ = k_s·u_τ/ν (u_τ from a smooth-wall friction estimate)."""
+    u_tau = inlet_speed * math.sqrt(0.026 * max(Re, 1e3) ** (-1 / 7) / 2)
+    ksp = ks * u_tau / nu
+    regime = ("hydraulically smooth: the roughness hides in the viscous sublayer" if ksp < 5 else
+              "transitional: friction rises with roughness and still depends on Re" if ksp < 70 else
+              "fully rough: friction no longer depends on Re")
+    return _r("info", f"Rough walls (k_s = {ks * 1e3:.3g} mm, k_s⁺ ≈ {ksp:.0f})",
+              f"Regime {regime}. Rough wall functions are used; the wall cells are kept taller "
+              "than the roughness.")
 
 
 def _check_mach(inlet_speed: float, solver: str) -> dict:

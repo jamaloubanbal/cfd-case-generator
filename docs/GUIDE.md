@@ -84,6 +84,9 @@ flowchart LR
      confirmation
    - geometry that does not fit its domain
    - inlet velocities that do not point into the domain
+   - wall roughness (turbulent flow): a sand-grain height or relative roughness written in the
+     description, or a named material (commercial steel, cast iron, concrete…), sets k_s for
+     rough wall functions (nutkRoughWallFunction); the wall cells are kept taller than it
    - a viscosity outside the range of real fluids is corrected, unless U·L/ν with it gives
      the Reynolds number the description asks for (a deliberate "numerical" fluid)
    - a Reynolds number that disagrees with U·L/ν: a value stated in the description wins and
@@ -586,13 +589,15 @@ tests_extended/             # extended tests, run manually
   can exceed y⁺ ≈ 300 (the y⁺ check reports this; increase the mesh refinement).
 - **Validation coverage.** Laminar steady and unsteady flow, natural convection and one
   turbulent (RANS) separated flow. No compressible or free-surface benchmark yet.
-- **Boundary conditions.** Uniform inflow, zero-gradient / fixed-pressure outlets and no-slip
-  walls. Turbulent inflow profiles and mapped BCs are not generated.
+- **Boundary conditions.** Uniform inflow, zero-gradient / fixed-pressure outlets, no-slip
+  (smooth or rough) walls. Turbulent inflow profiles and mapped BCs are not generated.
 - **Airfoil geometry.** A rectangular-section body of the requested chord and thickness on a
   coarse far-field mesh, not a true NACA profile. Import a SALOME mesh or an STL for an exact
   shape.
 - **Imported meshes.** UNV only (not MED), no free-surface cases, and no automatic y⁺/resolution
   estimate (checkMesh runs instead).
+- **Wall roughness** is one sand-grain height for all walls, with OpenFOAM's rough wall functions
+  (not with code_saturne yet).
 - **Radiation** is off in `buoyantSimpleFoam` (`radiationProperties` → `none`).
 - **Plumes** are steady RANS: the time-averaged plume, not its puffing. RANS models make round
   plumes too narrow, with a centreline velocity and temperature above the self-similar

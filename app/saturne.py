@@ -181,6 +181,8 @@ def check_supported(analysis: dict) -> None:
         raise ValueError(f"This problem is {kind.get(analysis.get('solver'), analysis.get('solver'))} "
                          f"({analysis.get('solver')}); the code_saturne backend handles "
                          "incompressible flow (steady or time-dependent) only for now.")
+    if analysis.get("wall_roughness"):
+        raise ValueError("code_saturne: rough walls are not generated yet; use OpenFOAM, or smooth walls.")
     if analysis.get("turb_model") not in TURBULENCE:
         raise ValueError(f"code_saturne: unsupported flow model {analysis.get('turb_model')}.")
 

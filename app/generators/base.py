@@ -682,6 +682,8 @@ class BaseCaseGenerator(ABC):
             "nuTilda_inlet":  f"{nuTilda_inlet:.6e}",
             "warnings":       list(analysis.get("warnings") or []),
             "n_cores":        int(analysis.get("n_cores") or 1),
+            "wall_roughness": (float(analysis["wall_roughness"]) if analysis.get("wall_roughness")
+                               and turb_model != "laminar" else None),
         }
 
     def _mesh_overrides(
@@ -780,6 +782,10 @@ class BaseCaseGenerator(ABC):
         nx          = int(ctx.get("nx", 100))
 
         y1 = _wall_y1(Re, inlet_speed, nu, turb)
+        ks = ctx.get("wall_roughness")
+        if ks and math.isfinite(y1):
+            # rough wall functions need the wall-cell centre above the roughness elements
+            y1 = max(y1, 2.0 * float(ks))
         if ctx.get("geometry_type") == "channel" and not ctx.get("_ny_user"):
             # …but never wall cells over 500× longer than high (checkMesh fails above 1000):
             # at Re ~1e7 the y⁺ target gave aspect ratios of 6000.
