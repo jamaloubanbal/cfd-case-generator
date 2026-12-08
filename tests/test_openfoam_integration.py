@@ -125,6 +125,12 @@ def _case_matrix() -> list[tuple[str, str, dict]]:
              suggested_mesh={"type": "blockMesh", "domain_x": 1.0, "domain_y": 1.0, "nx": 64, "ny": 64})
     a["fluid"] = {"name": "fluid", "nu": 1e-3, "rho": 1.0}
     cases.append(("simpleFoam-cavity-lid_driven", "simpleFoam", a))
+    # Flat plate: free-slip run-up, wall plate, freestream far field (freestreamVelocity/Pressure)
+    a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+    a.update(geometry_type="flat_plate", turb_model="laminar", characteristic_length=0.05,
+             fluid={"name": "fluid", "nu": 1e-6, "rho": 1.0}, geometry_params={"channel_length": 0.05},
+             boundary_conditions=[{"patch_name": "inlet", "type": "fixedValue", "values": {"U": [0.1, 0.0, 0.0]}}])
+    cases.append(("simpleFoam-flat_plate-laminar", "simpleFoam", a))
     # Parallel run (decomposePar → mpirun → reconstructPar)
     if shutil.which("mpirun"):
         a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)

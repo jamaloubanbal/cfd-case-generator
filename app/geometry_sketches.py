@@ -39,6 +39,22 @@ GEOMETRY_SKETCHES: dict[str, tuple[str, str]] = {
     ),
 
     # ------------------------------------------------------------------
+    # flat_plate — slip run-up, then the plate; slip top.
+    # ------------------------------------------------------------------
+    "flat_plate": (
+        """\
+            top (slip)
+ ┌───────────────────────────────┐
+ │→   →   →   →   →   →   →   → │
+in │→   →   →   →   →   →   →   →  │out
+ │→   →   →   ↗  boundary layer  │
+ └ ─ ─ ─ ─ ┴═══════════════════════┘
+  upstream  leading edge   plate (wall)
+  (slip)""",
+        "Flat plate in a uniform stream — Blasius / zero-pressure-gradient boundary layer",
+    ),
+
+    # ------------------------------------------------------------------
     # plume — axisymmetric wedge: axis on the left, open side and top.
     # ------------------------------------------------------------------
     "plume": (
@@ -228,6 +244,7 @@ GEOMETRY_LABELS: dict[str, str] = {
     "cylinder":             "2-D Cylinder (O-grid)",
     "pipe":                 "Axisymmetric Pipe (Wedge)",
     "plume":                "Axisymmetric Buoyant Plume (Wedge)",
+    "flat_plate":           "Flat Plate (Boundary Layer)",
     "airfoil":              "2-D Airfoil (C/H-grid)",
     "stl_import":           "Custom STL (snappyHexMesh)",
     "imported_mesh":        "Imported SALOME Mesh",

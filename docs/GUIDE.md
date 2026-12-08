@@ -23,7 +23,7 @@ Target: **OpenFOAM v1912** (ESI, openfoam.com), including the Debian/Ubuntu `ope
 
 | Solver | Physics | Geometries |
 |---|---|---|
-| `simpleFoam` | Steady incompressible | lid-driven cavity (moving top wall), channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), STL import (snappyHexMesh) |
+| `simpleFoam` | Steady incompressible | lid-driven cavity (moving top wall), flat plate (boundary layer, freestream far field), channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), STL import (snappyHexMesh) |
 | `pimpleFoam` | Transient incompressible | same as simpleFoam |
 | `rhoSimpleFoam` | Steady compressible (Ma > 0.3) | same as simpleFoam |
 | `buoyantSimpleFoam` | Steady buoyancy-driven flow | differentially heated cavity; axisymmetric plume from a hot source into open surroundings (wedge, RANS) |
@@ -84,6 +84,8 @@ flowchart LR
      confirmation
    - geometry that does not fit its domain
    - inlet velocities that do not point into the domain
+   - a viscosity outside the range of real fluids is corrected, unless U·L/ν with it gives
+     the Reynolds number the description asks for (a deliberate "numerical" fluid)
    - a Reynolds number that disagrees with U·L/ν: a value stated in the description wins and
      the velocity is rescaled; otherwise Re is recomputed from the velocity
    - a Mach number stated in the description sets the velocity; above Ma ≈ 0.3 the

@@ -1,0 +1,89 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// Flat plate in a uniform stream (Re_L = {{ "%.4g"|format(plate_re) }}): a free-slip run-up
+// 0 < x < {{ x_le }} m, then the plate (wall) to x = {{ domain_x }} m; open free stream at y = {{ domain_y }} m.
+// Cells are graded towards the plate.
+
+convertToMeters 1;
+
+vertices
+(
+    (0              0               0)                  // 0
+    ({{ x_le }}     0               0)                  // 1
+    ({{ domain_x }} 0               0)                  // 2
+    (0              {{ domain_y }}  0)                  // 3
+    ({{ x_le }}     {{ domain_y }}  0)                  // 4
+    ({{ domain_x }} {{ domain_y }}  0)                  // 5
+    (0              0               {{ domain_z }})     // 6
+    ({{ x_le }}     0               {{ domain_z }})     // 7
+    ({{ domain_x }} 0               {{ domain_z }})     // 8
+    (0              {{ domain_y }}  {{ domain_z }})     // 9
+    ({{ x_le }}     {{ domain_y }}  {{ domain_z }})     // 10
+    ({{ domain_x }} {{ domain_y }}  {{ domain_z }})     // 11
+);
+
+blocks
+(
+    hex (0 1 4 3 6 7 10 9)  ({{ nx_up }} {{ ny }} 1)    simpleGrading (1 {{ grading_plate }} 1)
+    hex (1 2 5 4 7 8 11 10) ({{ nx_plate }} {{ ny }} 1) simpleGrading (1 {{ grading_plate }} 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces ( (0 6 9 3) );
+    }
+    outlet
+    {
+        type patch;
+        faces ( (2 5 11 8) );
+    }
+    plate
+    {
+        type wall;
+        faces ( (1 7 8 2) );
+    }
+    upstream
+    {
+        type symmetryPlane;
+        faces ( (0 6 7 1) );
+    }
+    top
+    {
+        type patch;
+        faces ( (3 4 10 9) (4 5 11 10) );
+    }
+    frontAndBack
+    {
+        type empty;
+        faces
+        (
+            (0 3 4 1) (1 4 5 2)
+            (6 7 10 9) (7 8 11 10)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// ************************************************************************* //

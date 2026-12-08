@@ -270,3 +270,16 @@ def test_backstep_with_long_downstream_section_is_kept():
     a["geometry_params"] = dict(gp, step_x=1.37)              # 0.8 step heights left: still moved
     clean, _ = sanitize_analysis(a)
     assert clean["geometry_params"]["step_x"] < 1.381 - 10 * 0.0127
+
+
+def test_numerical_fluid_viscosity_kept_when_it_gives_the_stated_re():
+    """ν = 0.015 m²/s with U = 1 m/s, D = 1.5 m is a deliberate Re = 100 setup: it was replaced
+    by air's viscosity and the inlet slowed to 0.001 m/s."""
+    from app.sanitize import sanitize_analysis
+    a = {"solver": "pimpleFoam", "geometry_type": "cylinder", "turb_model": "laminar",
+         "fluid": {"name": "fluid", "nu": 0.015, "rho": 1.0}, "characteristic_length": 1.5,
+         "boundary_conditions": [{"patch_name": "inlet", "values": {"U": [1.0, 0, 0]}}]}
+    clean, _ = sanitize_analysis(copy.deepcopy(a), "Flow past a cylinder at Re = 100.")
+    assert clean["fluid"]["nu"] == 0.015 and clean["boundary_conditions"][0]["values"]["U"][0] == 1.0
+    clean, _ = sanitize_analysis(copy.deepcopy(a), "Air flow past a cylinder at Re = 5000.")
+    assert clean["fluid"]["nu"] < 1e-2                         # inconsistent: still corrected

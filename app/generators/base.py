@@ -165,6 +165,34 @@ def _expansion_ratio(length: float, n: int, first: float) -> float:
     return lo ** (n - 1)
 
 
+def flat_plate_mesh(analysis: dict, ctx: dict, refine: float = 1.0) -> dict:
+    """Two blocks along x: a free-slip run-up as long as the plate, and the plate (a run-up of
+    a quarter of the plate let the leading edge disturb the inlet: edge velocity +3 % instead of +1 %).
+
+    The height is ~10 boundary-layer thicknesses at the trailing edge (laminar δ = 5 x/√Re_x,
+    turbulent δ = 0.37 x Re_x^-0.2), and the cells are graded towards the plate so that the
+    boundary layer 10 % down the plate is resolved by ~15 cells (laminar), or the first cell
+    meets the wall-function target (turbulent)."""
+    gp = analysis.get("geometry_params") or {}
+    U = max(float(ctx.get("inlet_speed") or 1.0), 1e-9)
+    nu = float((analysis.get("fluid") or {}).get("nu") or 1.5e-5)
+    Lp = float(gp.get("channel_length") or analysis.get("characteristic_length") or 1.0)
+    re_l = U * Lp / nu
+    laminar = (analysis.get("turb_model") or "laminar") == "laminar"
+    delta = (lambda x: 5 * x / math.sqrt(max(U * x / nu, 1.0))) if laminar else \
+            (lambda x: 0.37 * x * max(U * x / nu, 1.0) ** -0.2)
+    H = float(gp.get("channel_height") or max(10 * delta(Lp), 0.05 * Lp))
+    x_le = Lp
+    nx_plate = nx_up = max(20, round(120 * refine))
+    ny = max(20, round(60 * refine))
+    y1 = delta(0.1 * Lp) / 15 if laminar else min(float(ctx.get("_y1_target", math.inf)), delta(Lp) / 15)
+    grading = _floor_grading_str(H, ny, y1)
+    return {"x_le": round(x_le, 10), "domain_x": round(x_le + Lp, 10), "domain_y": round(H, 10),
+            "domain_z": round(0.1 * H, 10), "nx_up": nx_up, "nx_plate": nx_plate, "nx": nx_up + nx_plate,
+            "ny": ny, "grading_plate": grading, "plate_re": re_l,
+            "_y1_actual": _first_cell_height(H, ny, y1)}
+
+
 def plume_mesh(analysis: dict, char_len: float, refine: float = 1.0) -> dict:
     """Four-block wedge for the axisymmetric plume (x = radius, y = height).
 
@@ -334,6 +362,17 @@ GEOMETRY_PATCHES: dict[str, list[dict]] = {
         {"name": "axis",    "of_type": "empty",  "role": "frontAndBack"},
         {"name": "front",   "of_type": "wedge",  "role": "wedge"},
         {"name": "back",    "of_type": "wedge",  "role": "wedge"},
+    ],
+    # Flat plate in a uniform stream: free-slip run-up before the leading edge, slip top
+    "flat_plate": [
+        {"name": "inlet",        "of_type": "patch",         "role": "inlet"},
+        {"name": "outlet",       "of_type": "patch",         "role": "outlet"},
+        {"name": "plate",        "of_type": "wall",          "role": "wall"},
+        {"name": "upstream",     "of_type": "symmetryPlane", "role": "symmetry"},
+        # open free stream: the fluid displaced by the boundary layer leaves (a slip top
+        # accelerated the edge flow by 3-5 % and thinned the boundary layer)
+        {"name": "top",          "of_type": "patch",         "role": "freestream"},
+        {"name": "frontAndBack", "of_type": "empty",         "role": "frontAndBack"},
     ],
     # Axisymmetric buoyant plume — wedge around the vertical axis, source on the floor
     "plume": [
@@ -1074,6 +1113,9 @@ class BaseCaseGenerator(ABC):
 
         elif geometry_type == "plume":
             ctx.update(plume_mesh(analysis, char_len, f))
+
+        elif geometry_type == "flat_plate":
+            ctx.update(flat_plate_mesh(analysis, ctx, f))
 
         elif geometry_type == "imported_mesh":
             # Sizes from the mesh bounding box (used by sampling dictionaries and checks)

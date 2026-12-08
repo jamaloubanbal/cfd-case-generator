@@ -80,6 +80,7 @@ Field meanings:
     obstacle_width/obstacle_height: rectangular obstacle. step_height/step_x: backward step.
     cylinder_radius/cx/cy: cylinder radius and centre. pipe_radius/pipe_length: pipe.
     chord/thickness/r_far/wake_length: airfoil (defaults 12 % chord, 15 chords, 10 chords).
+    flat_plate: channel_length = plate length, channel_height = height of the domain above it.
     source_radius: plume source radius; channel_length/channel_height: the plume domain's
     radius (axis to open side) and height.
 
@@ -107,7 +108,8 @@ Geometry: channel (duct or general external flow without a circular body), cavit
 t_junction, rectangular_obstacle (bluff body in a channel), backstep (sudden expansion),
 dambreak, cylinder (2-D circular cylinder in cross-flow), pipe (axisymmetric internal pipe
 flow), airfoil (wing section, blade, NACA profile), plume (axisymmetric buoyant plume or
-jet from a round source on the floor, open sides and top).
+jet from a round source on the floor, open sides and top), flat_plate (boundary layer on a
+flat plate in a uniform stream: Blasius, zero-pressure-gradient boundary layer).
 
 When information is missing, make a physically reasonable assumption and record it in
 warnings.

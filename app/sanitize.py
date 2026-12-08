@@ -99,6 +99,11 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
                          f"'plume' geometry with buoyantSimpleFoam (instead of {geometry!r}).")
             geometry, solver = "plume", "buoyantSimpleFoam"
             a["solver"] = solver
+        if geometry != "flat_plate" and solver in _INCOMPRESSIBLE + ("rhoSimpleFoam",) \
+                and _FLAT_PLATE.search(description or ""):
+            notes.append(f"A boundary layer on a flat plate: using the 'flat_plate' geometry (one wall, "
+                         f"free-slip far field) instead of {geometry!r}.")
+            geometry = a["geometry_type"] = "flat_plate"
         lid = _is_lid_driven(a, geometry, description)
         if lid:
             if solver not in _INCOMPRESSIBLE:
@@ -136,6 +141,12 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     default_nu, default_rho = (1.0e-6, 1000.0) if is_liquid else (1.5e-5, 1.225)
 
     nu = _in_range(fluid.get("nu"), *_NU_RANGE)
+    if nu is None and _viscosity_matches_stated_re(a, fluid.get("nu"), description):
+        # A "numerical" fluid (U = 1, D = 1.5, ν = 0.015 for Re = 100) is deliberate when U·L/ν
+        # gives the Reynolds number the user asked for; replacing it slowed the flow 1000-fold.
+        nu = float(fluid["nu"])
+        notes.append(f"Kinematic viscosity {nu:g} m²/s is unusual for a real fluid but gives the "
+                     "requested Reynolds number with the given velocity and length — kept.")
     if nu is None:
         notes.append(
             f"Kinematic viscosity {fluid.get('nu')!r} is outside {_NU_RANGE[0]:g}–{_NU_RANGE[1]:g} m²/s "
@@ -265,6 +276,10 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     a["warnings"] = [str(w) for w in (a.get("warnings") or []) if w]
     a["unsupported"] = unsupported_requests(a, description)
     return a, notes
+
+
+_FLAT_PLATE = re.compile(r"\bflat[- ]plate\b|\bblasius\b|\bboundary[- ]layer (?:on|over|along) a (?:flat |thin )?plate\b"
+                         r"|\bzero[- ]pressure[- ]gradient boundary[- ]layer\b", re.I)
 
 
 # ── Lid-driven cavity ───────────────────────────────────────────────────────
@@ -481,7 +496,7 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
 
 
 # Geometries whose main inlet is the x = 0 face (flow must enter in +x)
-_INLET_PLUS_X = {"channel", "t_junction", "rectangular_obstacle", "backstep", "cylinder",
+_INLET_PLUS_X = {"channel", "t_junction", "rectangular_obstacle", "backstep", "cylinder", "flat_plate",
                  "pipe", "airfoil", "stl_import"}
 # Laminar Reynolds number above which the wake sheds vortices periodically
 _SHEDDING_RE = {"cylinder": 47.0, "rectangular_obstacle": 50.0}
@@ -669,6 +684,22 @@ def _consistent_reynolds(a: dict, solver: str, char_len: float, nu: float,
         notes.append(f"The model reported Re = {re_model:.3g}, but its inlet velocity, length and "
                      f"viscosity give U·L/ν = {re_flow:.3g} — using {re_flow:.3g}.")
     return re_flow
+
+
+def _viscosity_matches_stated_re(a: dict, nu_raw: Any, description: str | None) -> bool:
+    """True if an out-of-range ν is consistent with a Reynolds number stated in the description."""
+    nu, re_user = _to_float(nu_raw), stated_reynolds(description)
+    L = _to_float(a.get("characteristic_length"))
+    if not (nu and nu > 0 and re_user and L and L > 0) or nu > 1e3:
+        return False
+    speeds = []
+    for bc in a.get("boundary_conditions") or []:
+        U = (bc.get("values") or {}).get("U") if isinstance(bc, dict) else None
+        if is_inlet_name((bc or {}).get("patch_name")) and isinstance(U, (list, tuple)):
+            comps = [_to_float(c) or 0.0 for c in U]
+            speeds.append(math.sqrt(sum(c * c for c in comps)))
+    speed = max(speeds, default=0.0) or _to_float(a.get("characteristic_velocity")) or 0.0
+    return speed > 0 and abs(speed * L / nu / re_user - 1) <= _RE_TOLERANCE
 
 
 def _has_inflow(a: dict) -> bool:

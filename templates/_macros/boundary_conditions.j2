@@ -13,6 +13,7 @@
     cold_wall   — cooled wall (buoyantSimpleFoam)
     atmosphere  — open boundary, inflow or outflow (interFoam atmosphere, plume side)
     open_top    — open boundary, outflow only (plume top)
+    freestream  — far field of an external flow (freestreamVelocity / freestreamPressure)
     symmetry    — symmetry plane
     frontAndBack — 2-D empty patch
 #}
@@ -44,6 +45,10 @@ boundaryField
         value           uniform {{ p.U }};
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            noSlip;
+{%- elif p.role == 'freestream' %}
+        type            freestreamVelocity;
+        freestreamValue uniform {{ inlet_U }};
+        value           uniform {{ inlet_U }};
 {%- elif p.role == 'open_top' %}
         type            inletOutlet;
         inletValue      uniform (0 0 0);
@@ -74,6 +79,10 @@ boundaryField
         type            zeroGradient;
 {%- elif p.role == 'outlet' %}
         type            fixedValue;
+        value           uniform 0;
+{%- elif p.role == 'freestream' %}
+        type            freestreamPressure;
+        freestreamValue uniform 0;
         value           uniform 0;
 {%- elif p.role in ('atmosphere', 'open_top') %}
         type            totalPressure;
@@ -159,7 +168,7 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            kqRWallFunction;
         value           uniform {{ k_inlet }};
-{%- elif p.role in ('atmosphere', 'open_top') %}
+{%- elif p.role in ('atmosphere', 'open_top', 'freestream') %}
         type            inletOutlet;
         inletValue      uniform {{ k_inlet if amb is none else amb }};
         value           uniform {{ k_inlet if amb is none else amb }};
@@ -190,7 +199,7 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            epsilonWallFunction;
         value           uniform {{ eps_inlet }};
-{%- elif p.role in ('atmosphere', 'open_top') %}
+{%- elif p.role in ('atmosphere', 'open_top', 'freestream') %}
         type            inletOutlet;
         inletValue      uniform {{ eps_inlet if amb is none else amb }};
         value           uniform {{ eps_inlet if amb is none else amb }};
@@ -214,7 +223,7 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
-{%- elif p.role in ('inlet', 'outlet', 'atmosphere', 'open_top') %}
+{%- elif p.role in ('inlet', 'outlet', 'atmosphere', 'open_top', 'freestream') %}
         type            calculated;
         value           uniform 0;
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
@@ -251,7 +260,7 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            omegaWallFunction;
         value           uniform {{ omega_inlet }};
-{%- elif p.role in ('atmosphere', 'open_top') %}
+{%- elif p.role in ('atmosphere', 'open_top', 'freestream') %}
         type            inletOutlet;
         inletValue      uniform {{ omega_inlet if amb is none else amb }};
         value           uniform {{ omega_inlet if amb is none else amb }};
@@ -282,7 +291,7 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            fixedValue;
         value           uniform 0;
-{%- elif p.role == 'atmosphere' %}
+{%- elif p.role in ('atmosphere', 'open_top', 'freestream') %}
         type            inletOutlet;
         inletValue      uniform 0;
         value           uniform 0;
@@ -305,7 +314,7 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
-{%- elif p.role in ('inlet', 'outlet', 'atmosphere', 'open_top') %}
+{%- elif p.role in ('inlet', 'outlet', 'atmosphere', 'open_top', 'freestream') %}
         type            calculated;
         value           uniform 0;
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
@@ -342,7 +351,7 @@ boundaryField
 {%- elif p.role == 'inlet' %}
         type            fixedValue;
         value           uniform {{ T_initial if T_inlet is none else T_inlet }};
-{%- elif p.role in ('atmosphere', 'open_top') %}
+{%- elif p.role in ('atmosphere', 'open_top', 'freestream') %}
         type            inletOutlet;
         inletValue      uniform {{ T_initial if T_amb is none else T_amb }};
         value           uniform {{ T_initial if T_amb is none else T_amb }};
