@@ -723,7 +723,11 @@ def _sanitize_geometry_params(raw: Any, geometry: str | None, char_len: float,
         if H:
             fix("step_height", 0.8 * H, f"must be smaller than the {H:g} m channel height")
         if L:
-            fix("step_x", 0.7 * L, f"leaves no room downstream in a {L:g} m channel")
+            # the recirculation reattaches 6–8 step heights downstream: keep at least 15 of them
+            # (a fixed 70 % of the length moved a correctly placed step with 30 heights left)
+            h = gp.get("step_height")
+            limit = L - 15 * h if h and L - 15 * h > 0.3 * L else 0.7 * L
+            fix("step_x", limit, f"leaves no room downstream in a {L:g} m channel")
     elif geometry == "pipe":
         L = gp.get("pipe_length")
         if L:

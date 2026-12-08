@@ -255,3 +255,18 @@ def test_inlet_speed_found_under_french_name():
     from app.generators.base import BaseCaseGenerator
     bcs = [{"patch_name": "entree", "type": "fixedValue", "values": {"U": [2.0, 0.0, 0.0]}}]
     assert BaseCaseGenerator._get_inlet_speed(bcs) == pytest.approx(2.0)
+
+
+def test_backstep_with_long_downstream_section_is_kept():
+    """A step with 30 step heights downstream must not be moved (it was, by a 70 %-of-length cap)."""
+    from app.sanitize import sanitize_analysis
+    gp = {"channel_length": 1.381, "channel_height": 0.1143, "step_height": 0.0127, "step_x": 1.0}
+    a = {"solver": "simpleFoam", "geometry_type": "backstep", "turb_model": "kOmegaSST",
+         "fluid": {"name": "air", "nu": 1.5e-5, "rho": 1.2}, "characteristic_length": 0.0127,
+         "boundary_conditions": [{"patch_name": "inlet", "values": {"U": [44.2, 0, 0]}}],
+         "geometry_params": dict(gp)}
+    clean, _ = sanitize_analysis(a)
+    assert clean["geometry_params"]["step_x"] == 1.0
+    a["geometry_params"] = dict(gp, step_x=1.37)              # 0.8 step heights left: still moved
+    clean, _ = sanitize_analysis(a)
+    assert clean["geometry_params"]["step_x"] < 1.381 - 10 * 0.0127
