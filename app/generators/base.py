@@ -670,8 +670,15 @@ class BaseCaseGenerator(ABC):
                     return current
                 return val if val > 0 else current
 
+            dx0, dy0 = domain_x, domain_y
             domain_x = _positive("domain_x", float, domain_x)
             domain_y = _positive("domain_y", float, domain_y)
+            if mesh.get("nx") is None and mesh.get("ny") is None and (domain_x, domain_y) != (dx0, dy0):
+                # A new box without cell counts: keep the default cell size, not the default
+                # counts — squeezing 200 x 100 cells into a 2 m x 2 cm channel gave 10 mm x
+                # 0.2 mm cells, on which GAMG needed ~800 sweeps per pressure solve.
+                ny = max(20, round(ny * domain_y / dy0))
+                nx = min(4000, max(round(nx * domain_x / dx0), round(domain_x / (10 * domain_y / ny))))
             nx = _positive("nx", int, nx)
             ny = _positive("ny", int, ny)
             ctx["_ny_user"] = mesh.get("ny") is not None
