@@ -29,9 +29,10 @@ from app.ui.parameter_editor import render_parameter_editor  # noqa: E402
 from app.ui.physics_checks import render_physics_checks  # noqa: E402
 from app.ui.problem_input import render_problem_input, render_stl_upload  # noqa: E402
 from app.ui.mesh_upload import render_mesh_upload, render_role_editor  # noqa: E402
-from app.ui.run_panel import render_results_tab, render_run_tab  # noqa: E402
+from app.ui.run_panel import reconnect_notice, render_results_tab, render_run_tab, restore_run  # noqa: E402
 from app.ui.sidebar import render_geometry, render_sidebar  # noqa: E402
 
+restore_run()                            # a reload starts a new session: find the run in the URL
 geometry_slot = render_sidebar()
 
 code = "code_saturne" if st.session_state.get("cfd_code") == "code_saturne" else "OpenFOAM"
@@ -40,6 +41,7 @@ st.markdown(f"Describe your flow problem in plain English: the AI sets up a **{c
             "you can download or run here, watch converge and have checked.")
 st.caption(f"AI: {st.session_state.get('ai_label', '—')}"
            + ("" if st.session_state.get("ai_ready") else " (not ready: see the sidebar)"))
+reconnect_notice()
 
 tab_setup, tab_run, tab_results, tab_log = st.tabs(
     ["① Setup", "② Run", "③ Results", "📈 Log analyser"], key="main_tab")

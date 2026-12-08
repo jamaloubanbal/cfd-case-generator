@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import math
 import re
+import secrets
+import shutil
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -91,6 +94,7 @@ class RunJob:
             self.application, self.transient, self.end = "code_saturne", *_saturne_controls(self.case_dir)
             self._tail = None
         self._thread = threading.Thread(target=self._work, daemon=True)
+        self.id: str | None = None       # set by register(): the run's key in the URL (?run=…)
 
     # ── control ──
     def start(self) -> "RunJob":
@@ -330,3 +334,57 @@ def assess(steps: list[dict], transient: bool, failed: bool = False) -> Assessme
         return Assessment("converging", f"Falling {-slope:.2f} decades / 100 iterations.", eta)
     return Assessment("stalled", f"Residuals flat around {level:.1e}: the flow may be unsteady "
                       "(a transient solver may be needed) or the mesh too coarse.")
+
+
+# ── Runs that outlive a browser session ──────────────────────────────────────
+# A page reload starts a new Streamlit session, but the solver keeps running in this
+# process. Runs are kept here, keyed by an unguessable id that the page puts in its URL,
+# so the reloaded page can find its run again.
+
+KEEP_S = 12 * 3600                       # finished runs (and their files) are kept 12 hours
+_RUN_DIR_PREFIX = "cfdgen_run_"
+_RUNS: dict[str, RunJob] = {}
+_RUNS_LOCK = threading.Lock()
+_last_sweep = 0.0
+
+
+def register(job: RunJob) -> str:
+    job.id = secrets.token_urlsafe(12)
+    with _RUNS_LOCK:
+        _RUNS[job.id] = job
+    return job.id
+
+
+def lookup(run_id: str | None) -> RunJob | None:
+    with _RUNS_LOCK:
+        return _RUNS.get(run_id or "")
+
+
+def forget(job: RunJob) -> None:
+    """Drop a finished run and delete its files (a new run replaces it)."""
+    with _RUNS_LOCK:
+        _RUNS.pop(job.id or "", None)
+    if not job.running:
+        shutil.rmtree(job.work_dir, ignore_errors=True)
+
+
+def sweep(now: float | None = None, tmp: Path | None = None, force: bool = False) -> None:
+    """Forget runs that finished more than KEEP_S ago and delete their files, and delete
+    run folders left by earlier server processes. At most once an hour unless *force*."""
+    global _last_sweep
+    now = time.time() if now is None else now
+    if not force and now - _last_sweep < 3600:
+        return
+    _last_sweep = now
+    with _RUNS_LOCK:
+        old = [k for k, j in _RUNS.items() if not j.running and now - (j._t1 or j._t0) > KEEP_S]
+        expired = [_RUNS.pop(k) for k in old]
+        active = {j.work_dir.resolve() for j in _RUNS.values()}
+    for job in expired:
+        shutil.rmtree(job.work_dir, ignore_errors=True)
+    for d in Path(tmp or tempfile.gettempdir()).glob(_RUN_DIR_PREFIX + "*"):
+        try:
+            if d.is_dir() and d.resolve() not in active and now - d.stat().st_mtime > KEEP_S:
+                shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass

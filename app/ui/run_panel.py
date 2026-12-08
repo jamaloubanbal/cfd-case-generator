@@ -10,6 +10,7 @@ from pathlib import Path
 import streamlit as st
 
 from app.agent import shorten_run
+from app import live_run
 from app.live_run import RunJob
 from app.ui.live_monitor import render_job
 from app.utils import zip_directory
@@ -23,6 +24,33 @@ def openfoam_available() -> bool:
 
 def _code() -> str:
     return "code_saturne" if st.session_state.get("cfd_code") == "code_saturne" else "openfoam"
+
+
+def restore_run() -> None:
+    """Find the run named in the URL (?run=…) after a page reload, which starts a new session."""
+    live_run.sweep()
+    rid = st.query_params.get("run")
+    if not rid or st.session_state.get(JOB) is not None:
+        return
+    job = live_run.lookup(rid)
+    if job is not None:
+        st.session_state[JOB] = job
+        st.session_state["run_restored"] = True
+    else:
+        del st.query_params["run"]
+        st.session_state["run_expired"] = True
+
+
+def reconnect_notice() -> None:
+    """One line under the header after a reload: where the run is, or that it has expired."""
+    job: RunJob | None = st.session_state.get(JOB)
+    if st.session_state.pop("run_restored", False) and job is not None:
+        st.info("Reconnected to your run" + (": it is still running, see the **② Run** tab."
+                                              if job.running else ": its results are in the **③ Results** tab."),
+                icon="🔗")
+    if st.session_state.pop("run_expired", False):
+        st.warning("The run in this link is no longer available: finished runs are kept "
+                   f"{live_run.KEEP_S // 3600} hours, and the server may have restarted.", icon="⏳")
 
 
 # ── Run tab ──────────────────────────────────────────────────────────────────
@@ -93,7 +121,7 @@ def _start(working: dict, code: str, quick: bool, backend: str | None) -> None:
     from app.ui.case_output import generate_case_dir
     old: RunJob | None = st.session_state.pop(JOB, None)
     if old is not None:
-        shutil.rmtree(old.work_dir, ignore_errors=True)
+        live_run.forget(old)
     st.session_state.pop("run_review", None)
     work = Path(tempfile.mkdtemp(prefix="cfdgen_run_"))
     try:
@@ -114,7 +142,9 @@ def _start(working: dict, code: str, quick: bool, backend: str | None) -> None:
             llm = {"backend": backend, "model": st.session_state.get("model"),
                    "api_key": st.session_state.get("api_key") or None,
                    "base_url": st.session_state.get("base_url")}
-        st.session_state[JOB] = RunJob(case_dir, work, code, quick=quick, llm=llm).start()
+        job = RunJob(case_dir, work, code, quick=quick, llm=llm)
+        st.query_params["run"] = live_run.register(job)      # survives a page reload
+        st.session_state[JOB] = job.start()
     except Exception as exc:
         shutil.rmtree(work, ignore_errors=True)
         st.session_state["run_start_error"] = str(exc)
@@ -137,6 +167,7 @@ def render_results_tab() -> None:
         return
     if not job.case_dir.exists():
         st.session_state.pop(JOB, None)
+        st.query_params.pop("run", None)
         return
     if job.code == "code_saturne":
         _saturne_results(job)
