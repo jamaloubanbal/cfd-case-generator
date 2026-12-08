@@ -1179,7 +1179,12 @@ class BaseCaseGenerator(ABC):
         out = []
         for p in patches:
             p = dict(p)
-            if p["role"] == "inlet":
+            if p["role"] in ("wall", "hot_wall", "cold_wall"):     # moving wall (e.g. a cavity lid)
+                val = (by_name.get(p["name"]) or {}).get("values", {}).get("U")
+                if isinstance(val, (list, tuple)) and any(float(c or 0) for c in val):
+                    v = (list(val) + [0, 0, 0])[:3]
+                    p["U"] = f"({v[0]:g} {v[1]:g} {v[2]:g})"
+            elif p["role"] == "inlet":
                 val = (by_name.get(p["name"]) or {}).get("values", {}).get("U")
                 if isinstance(val, (list, tuple)) and len(val) >= 1:
                     v = (list(val) + [0, 0, 0])[:3]

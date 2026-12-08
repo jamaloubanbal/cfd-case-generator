@@ -23,7 +23,7 @@ Target: **OpenFOAM v1912** (ESI, openfoam.com), including the Debian/Ubuntu `ope
 
 | Solver | Physics | Geometries |
 |---|---|---|
-| `simpleFoam` | Steady incompressible | channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), STL import (snappyHexMesh) |
+| `simpleFoam` | Steady incompressible | lid-driven cavity (moving top wall), channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), STL import (snappyHexMesh) |
 | `pimpleFoam` | Transient incompressible | same as simpleFoam |
 | `rhoSimpleFoam` | Steady compressible (Ma > 0.3) | same as simpleFoam |
 | `buoyantSimpleFoam` | Steady buoyancy-driven flow | differentially heated cavity; axisymmetric plume from a hot source into open surroundings (wedge, RANS) |

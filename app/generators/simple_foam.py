@@ -108,4 +108,8 @@ class SimpleFoamGenerator(BaseCaseGenerator):
             nz=nz,
         )
         self._build_geometry_extra(ctx["geometry_type"], analysis, ctx)
+        if analysis.get("lid_driven"):
+            # the recirculation converges slowly (residuals halve every ~200 iterations at
+            # Re = 1000 on 128 x 128); residualControl stops the run when it has converged
+            ctx["n_iterations"] = 5000
         return ctx

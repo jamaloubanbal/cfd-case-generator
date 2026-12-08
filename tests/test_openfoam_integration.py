@@ -117,6 +117,14 @@ def _case_matrix() -> list[tuple[str, str, dict]]:
                  {"patch_name": "inlet", "type": "patch", "values": {"U": [0.0, 0.5, 0.0], "T": 500.0}},
                  {"patch_name": "ambient", "type": "patch", "values": {"T": 293.0}}])
     cases.append(("buoyantSimpleFoam-plume-kOmegaSST", "buoyantSimpleFoam", a))
+    # Lid-driven cavity: closed box, moving top wall (fixedValue U), pressure reference
+    a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+    a.update(geometry_type="cavity", lid_driven=True, turb_model="laminar", characteristic_length=1.0,
+             boundary_conditions=[{"patch_name": "top", "type": "wall", "values": {"U": [1.0, 0.0, 0.0]}}],
+             geometry_params={"channel_length": 1.0, "channel_height": 1.0},
+             suggested_mesh={"type": "blockMesh", "domain_x": 1.0, "domain_y": 1.0, "nx": 64, "ny": 64})
+    a["fluid"] = {"name": "fluid", "nu": 1e-3, "rho": 1.0}
+    cases.append(("simpleFoam-cavity-lid_driven", "simpleFoam", a))
     # Parallel run (decomposePar → mpirun → reconstructPar)
     if shutil.which("mpirun"):
         a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)

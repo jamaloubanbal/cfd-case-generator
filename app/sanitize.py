@@ -99,7 +99,17 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
                          f"'plume' geometry with buoyantSimpleFoam (instead of {geometry!r}).")
             geometry, solver = "plume", "buoyantSimpleFoam"
             a["solver"] = solver
-        geometry_solver = _GEOMETRY_SOLVER.get(geometry)
+        lid = _is_lid_driven(a, geometry, description)
+        if lid:
+            if solver not in _INCOMPRESSIBLE:
+                notes.append(f"A lid-driven cavity is incompressible flow driven by a moving wall — "
+                             f"using simpleFoam instead of {solver}.")
+                solver = a["solver"] = "simpleFoam"
+            if geometry != "cavity":
+                notes.append(f"Lid-driven cavity: using the 'cavity' geometry (got {geometry!r}).")
+            geometry = a["geometry_type"] = "cavity"
+            a["lid_driven"] = True
+        geometry_solver = None if lid else _GEOMETRY_SOLVER.get(geometry)
         # (a cavity with an inlet velocity is forced flow: keep the solver, see below)
         if geometry_solver and solver != geometry_solver and not (
                 geometry == "cavity" and _has_inflow(a)):
@@ -114,7 +124,7 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
         if allowed and geometry not in allowed:
             notes.append(f"{solver} requires the '{allowed[0]}' geometry (got {geometry!r}).")
             geometry = allowed[0]
-        elif not allowed and (geometry not in GEOMETRIES or geometry in _GEOMETRY_SOLVER):
+        elif not allowed and not lid and (geometry not in GEOMETRIES or geometry in _GEOMETRY_SOLVER):
             notes.append(f"Geometry {geometry!r} is not available for {solver} — using 'channel'.")
             geometry = "channel"
         a["geometry_type"] = geometry
@@ -193,6 +203,10 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
         elif a.get(key) is not None:
             a[key] = float(a[key])
 
+    # ── Lid-driven cavity: the lid velocity, a square box, Re from the description ──
+    if a.get("lid_driven"):
+        _lid_setup(a, nu, description, notes)
+
     # ── Plume: canonical source and ambient; Sutherland viscosity on request ──
     if a.get("geometry_type") == "plume":
         _plume_setup(a, notes, description)
@@ -251,6 +265,53 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     a["warnings"] = [str(w) for w in (a.get("warnings") or []) if w]
     a["unsupported"] = unsupported_requests(a, description)
     return a, notes
+
+
+# ── Lid-driven cavity ───────────────────────────────────────────────────────
+
+_LID = re.compile(r"\blid[- ]driven\b|\bdriven cavity\b|\bmoving lid\b|\b(?:top )?lid moves\b"
+                  r"|\bshear[- ]driven cavity\b", re.I)
+
+
+def _moving_wall_speed(bc: dict) -> float:
+    U = (bc.get("values") or {}).get("U")
+    if not isinstance(U, (list, tuple)) or is_inlet_name(bc.get("patch_name")):
+        return 0.0
+    comps = [_to_float(c) or 0.0 for c in U]
+    return math.sqrt(sum(c * c for c in comps))
+
+
+def _is_lid_driven(a: dict, geometry: str | None, description: str | None) -> bool:
+    """A closed box driven by a moving wall (no inlet), as opposed to natural convection."""
+    if _LID.search(description or ""):
+        return True
+    bcs = [b for b in a.get("boundary_conditions") or [] if isinstance(b, dict)]
+    return geometry == "cavity" and not _has_inflow(a) and any(_moving_wall_speed(b) > 0 for b in bcs)
+
+
+def _lid_setup(a: dict, nu: float, description: str | None, notes: list[str]) -> None:
+    """The lid is the top wall, moving in +x; the box is square (side L); a Reynolds number
+    stated in the description sets the lid speed, Re = U·L/ν."""
+    gp = a["geometry_params"] if isinstance(a.get("geometry_params"), dict) else {}
+    L = _to_float(gp.get("channel_length")) or _to_float(gp.get("channel_height")) \
+        or _to_float(a.get("characteristic_length")) or 1.0
+    U = max((_moving_wall_speed(b) for b in a["boundary_conditions"]), default=0.0) \
+        or _to_float(a.get("characteristic_velocity")) or 1.0
+    re_user = stated_reynolds(description)
+    if re_user and abs(U * L / nu / re_user - 1) > _RE_TOLERANCE:
+        notes.append(f"Lid speed set to {re_user * nu / L:.4g} m/s for Re = {re_user:g} "
+                     f"(L = {L:g} m, ν = {nu:g} m²/s; the model gave {U:.4g} m/s).")
+        U = re_user * nu / L
+    a["boundary_conditions"] = [{"patch_name": "top", "type": "wall", "values": {"U": [U, 0.0, 0.0]}}]
+    gp.update(channel_length=L, channel_height=L)
+    a["geometry_params"] = gp
+    mesh = a["suggested_mesh"] = dict(a.get("suggested_mesh") or {})
+    mesh.update(domain_x=L, domain_y=L, nx=128, ny=128)   # stated cell counts override (below)
+    a.update(characteristic_length=L, characteristic_velocity=U, Re=U * L / nu)
+    if a["Re"] < 8000 and a.get("turb_model") != "laminar":   # steady and laminar up to Re ≈ 8000
+        notes.append(f"Re = {a['Re']:.3g}: a lid-driven cavity is laminar below Re ≈ 8000 — using "
+                     f"the laminar model instead of {a.get('turb_model')}.")
+        a["turb_model"] = "laminar"
 
 
 # ── Plume ────────────────────────────────────────────────────────────────────

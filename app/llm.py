@@ -86,7 +86,8 @@ Field meanings:
 Solver choice:
 - rhoSimpleFoam: steady compressible flow (Ma above ~0.3, or described as high-speed,
   transonic or supersonic).
-- simpleFoam: steady incompressible single-phase flow.
+- simpleFoam: steady incompressible single-phase flow. A lid-driven cavity is simpleFoam
+  on the "cavity" geometry: give the moving "top" wall its velocity, e.g. U = [1, 0, 0].
 - pimpleFoam: transient incompressible flow (e.g. vortex shedding).
 - buoyantSimpleFoam: ONLY when buoyancy from temperature differences is the primary driver.
   Forced flow with heat transfer uses simpleFoam. Two geometries:

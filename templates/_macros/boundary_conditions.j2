@@ -39,6 +39,9 @@ boundaryField
 {%- else %}
         type            zeroGradient;
 {%- endif %}
+{%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') and p.U is defined %}
+        type            fixedValue;              // moving wall
+        value           uniform {{ p.U }};
 {%- elif p.role in ('wall', 'obstacle', 'hot_wall', 'cold_wall') %}
         type            noSlip;
 {%- elif p.role == 'open_top' %}
