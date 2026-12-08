@@ -56,6 +56,11 @@ GALLERY: dict[str, dict] = {
         end_time=3000, refine=2.0, quantity="U_mag", cmap="viridis", label="|U| [m/s]",
         view=(0.2, 0.8, 0.0, 0.25), mesh_zoom=(0.4, 0.6, 0.0, 0.1),
     ),
+    "hot_air_plume": dict(
+        end_time=15000, n_cores=6, quantity="T", cmap="inferno", label="T [K] (scale clipped at 330 K)",
+        vmin=293.0, vmax=330.0, view=(-0.6, 0.6, 0.0, 2.4), mesh_zoom=(0.0, 0.12, 0.0, 0.12),
+        figsize=(10, 6.5), width_ratios=(0.75, 1.25), mirror=True,
+    ),
     "compressible_backstep": dict(
         end_time=3000, refine=1.5, quantity="Ma", cmap="magma", label="Mach number",
         view=(0.2, 1.6, 0.0, 0.2), mesh_zoom=(0.3, 0.6, 0.0, 0.2),
@@ -68,6 +73,8 @@ def _quantity(case: FoamCase, t: str, q: str, analysis: dict) -> np.ndarray:
     u_ref = max(np.linalg.norm(bc["values"]["U"]) for bc in bcs if "U" in bc["values"]) or 1.0
     if q == "alpha.water":
         return case.field("alpha.water", t)
+    if q == "T":
+        return case.field("T", t)
     U = case.field("U", t)
     if q == "U_mag":
         return np.linalg.norm(U, axis=1)
@@ -112,6 +119,12 @@ def _draw(ax_mesh, ax_field, case, t, cfg, analysis, title=None):
         lim = np.percentile(np.abs(vals - cfg.get("sym_center", 0.0)), 99.5)
         vmin, vmax = -lim, lim
     plot_cells(ax_field, case, vals, cmap=cfg["cmap"], vmin=vmin, vmax=vmax, label=cfg["label"])
+    if cfg.get("mirror"):                     # axisymmetric case: draw the other half too
+        import copy as _copy
+        coll = ax_field.collections[-1]
+        twin = _copy.copy(coll)
+        twin.set_paths([np.c_[-v.vertices[:, 0], v.vertices[:, 1]] for v in coll.get_paths()])
+        ax_field.add_collection(twin)
     if cfg.get("contour_zero"):
         cc = case.cell_centres
         Ux = case.field("U", t)[:, 0]
@@ -142,7 +155,8 @@ def build(name: str, cfg: dict, work: Path, out: Path) -> dict:
 
     heading = (f"{analysis['solver']} · {analysis['geometry_type'].replace('_', ' ')} · "
                f"{analysis['turb_model']} · {case.n_cells:,} cells")
-    fig, (am, af) = plt.subplots(1, 2, figsize=(13, 4.2), gridspec_kw={"width_ratios": [1, 1.6]})
+    fig, (am, af) = plt.subplots(1, 2, figsize=cfg.get("figsize", (13, 4.2)),
+                                 gridspec_kw={"width_ratios": list(cfg.get("width_ratios", (1, 1.6)))})
     _draw(am, af, case, t, cfg, analysis, title=f"{cfg['label']} at t = {float(t):g}"
           if analysis["is_transient"] else cfg["label"])
     fig.suptitle(heading, fontsize=11)

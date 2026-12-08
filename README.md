@@ -22,17 +22,23 @@ reference data and repaired automatically when they fail**.
 | **LLM understanding, unseen descriptions** | free Gemini model: **100 %** fully correct setups; local 7B model: 40 % raw → **80 %** with the sanitiser — [evaluation](docs/evaluation/results.md) |
 | **Description → judged result** | 30 descriptions run end to end with no human in the loop (Gemini answers, rule-based repairs, result reviewer): **25 trustworthy**, 8 of 10 on unseen descriptions — [benchmark](docs/evaluation/e2e_results.md) |
 | **Run-and-fix agent** | 10 injected faults: rules alone repair **6**, rules + Gemini repair **10** — [benchmark](docs/evaluation/agent_results.md) |
-| **Tested in OpenFOAM** | 39 generated cases (5 solvers × 9 geometries × 4 flow models, plus imported meshes including a real SALOME export) meshed and run in CI on every push |
+| **Tested in OpenFOAM** | 43 generated cases (5 solvers, 11 geometries, 4 flow models, rough walls, plus imported meshes including a real SALOME export) meshed and run in CI on every push |
 
 ## What it does
 
 - **Understands the problem.** Claude, free cloud models (Gemini, Groq) or local models
   (Ollama) choose solver, fluid, boundary conditions, flow model and geometry, constrained by a
   JSON schema. A **sanitiser** then fixes what models get wrong (units, Reynolds and Mach
-  regimes, solver/geometry conflicts) and shows every correction.
+  regimes, solver/geometry conflicts, domain sizes and cell counts written in the description)
+  and shows every correction. When the description asks for something the generator cannot
+  represent, it says so in red before anything runs.
 - **Generates complete OpenFOAM cases:** 5 solvers (steady/transient incompressible,
   compressible, natural convection and plumes, free surface), 11 meshed geometries plus STL import,
-  laminar or RANS, wall-graded meshes, serial or parallel runs.
+  laminar or RANS, serial or parallel runs. Among them: lid-driven cavities, flat-plate boundary
+  layers with a free-stream far field, axisymmetric buoyant plumes (with Sutherland's viscosity
+  law when asked), and **rough walls**: "a commercial steel pipe" or "roughness 0.5 mm" sets
+  sand-grain roughness for rough wall functions. Wall cells are sized so that wall functions
+  see their intended y⁺ (or kept above the roughness).
 - **Uses your own geometry:** import a mesh made in **SALOME** (.unv). Its boundary groups,
   even with names like *Entrée* or *Paroi*, are mapped to inlet/outlet/wall roles by the LLM.
   You can correct the mapping, and inlet velocities follow each inlet's actual orientation.
@@ -47,7 +53,8 @@ reference data and repaired automatically when they fail**.
   estimates the time left, plots the Courant number, the continuity error or the mass
   imbalance, and marks each restart of the repair agent with the fix it applied. Beside it,
   the flow field (2-D cases) is redrawn at each write and can be replayed afterwards. A run
-  can be stopped from the page. The same charts analyse any uploaded solver log.
+  can be stopped from the page, and a page reload reconnects to it (the run's link stays valid
+  for 12 hours). The same charts analyse any uploaded solver log.
 - **Two CFD codes:** besides OpenFOAM, a SALOME mesh can be solved with EDF's
   **code_saturne** (`--code code_saturne`, steady or time-dependent): the same analysis becomes a code_saturne study,
   whose `setup.xml` is written through code_saturne's own model layer, then run and judged.
@@ -67,6 +74,11 @@ cell by cell from the results ([inputs](examples), [script](scripts/make_gallery
 |:-:|:-:|
 | <img src="docs/gallery/dam_break.gif" width="420"><br>**Dam break**, interFoam (VOF)<br><sub>"A column of water 0.36 m wide and 0.3 m high collapses under gravity into a dry tank…"</sub> | <img src="docs/gallery/backward_facing_step.png" width="420"><br>**Backward-facing step**, simpleFoam + k-ω SST<br><sub>"Turbulent air flow at 10 m/s over a backward-facing step 10 cm high…"; black line: edge of the recirculation zone</sub> |
 | <img src="docs/gallery/compressible_backstep.png" width="420"><br>**Mach 0.5 flow over a step**, rhoSimpleFoam + k-ω SST<br><sub>"Compressible air flow at 170 m/s (Mach 0.5)… over a backward-facing step"; converged, judged trustworthy by the result reviewer</sub> | <img src="docs/gallery/t_junction_mixing.png" width="420"><br>**T-junction**, simpleFoam + k-ε<br><sub>"Water at 0.5 m/s… meets a side branch"; the merged stream doubles in speed</sub> |
+
+<p align="center"><img src="docs/gallery/hot_air_plume.png" alt="Temperature of a hot-air plume rising from a vent" width="620"><br>
+<b>Hot-air plume</b>, buoyantSimpleFoam + k-ω SST, axisymmetric wedge<br>
+<sub>"A hot air plume: air at 500 K rises from a round vent of 4 cm radius at 0.5 m/s into still air at 293 K…
+Air viscosity follows Sutherland's law"</sub></p>
 
 <p align="center"><img src="docs/validation/cylinder_re100.png" alt="Vortex shedding frequency compared with Williamson (1996)" width="900"><br>
 <sub>Validation: vortex-shedding frequency of a generated cylinder case vs. Williamson's experimental correlation (+1.4 %)</sub></p>

@@ -24,3 +24,6 @@ venv/
 # Cases generated inside the repo (e.g. cfdgen ... -o test/)
 /test/
 /test_*/
+
+# written by scripts/make_gallery.py (run metadata, partial after --only runs)
+docs/gallery/gallery.json

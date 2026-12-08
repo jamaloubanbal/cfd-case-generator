@@ -45,6 +45,8 @@ script. It checks that `blockMesh` / `snappyHexMesh` succeed, `checkMesh` report
 | rhoSimpleFoam (laminar + 3 RANS models) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | buoyantSimpleFoam (laminar + 3 RANS models) | ✅ | | | | | | | |
 | buoyantSimpleFoam, plume (k-ω SST) | ✅ | | | | | | | |
+| simpleFoam, lid-driven cavity (moving wall) and flat plate (freestream far field), laminar | ✅ | | | | | | | |
+| simpleFoam, rough walls (k-ε, nutkRoughWallFunction) | | | | | | ✅ | | |
 | interFoam | ✅ | | | | | | | |
 | parallel run (decomposePar → mpirun → reconstructPar) | ✅ | | | | | | | |
 
