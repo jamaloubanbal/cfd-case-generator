@@ -29,19 +29,22 @@ _CF_B: float = -1.0 / 7.0
 
 
 def _wall_y1(Re, inlet_speed: float, nu: float, turb_model: str) -> float:
-    """Target first wall-cell height from Blasius Cf and wall-function target y⁺.
+    """Target first wall-cell HEIGHT for wall functions: twice the distance that puts the cell
+    centre (where wall functions evaluate y⁺) at the target y⁺ ≈ 40 (30 for Spalart–Allmaras).
 
-    Returns ``float('inf')`` when grading is not applicable (laminar / zero speed).
+    Sizing the height itself for y⁺ = 50 left the centres at y⁺ ≈ 25, in the buffer layer:
+    pipe friction factors came out 14–27 % low. Returns ``float('inf')`` when grading is not
+    applicable (laminar / zero speed).
     """
     if turb_model == "laminar" or Re is None or float(inlet_speed) < 1e-9 or float(nu) <= 0:
         return float("inf")
-    target_yplus = 30.0 if turb_model == "SpalartAllmaras" else 50.0
+    target_yplus = 30.0 if turb_model == "SpalartAllmaras" else 40.0      # at the cell centre
     Re_eff = max(float(Re), 1_000.0)
     Cf     = _CF_A * Re_eff ** _CF_B
     u_tau  = float(inlet_speed) * math.sqrt(max(Cf, 0.0) / 2.0)
     if u_tau < 1e-12:
         return float("inf")
-    return target_yplus * float(nu) / u_tau
+    return 2.0 * target_yplus * float(nu) / u_tau
 
 
 # Maximum ratio between the sizes of two adjacent cells (common best practice:
@@ -783,7 +786,12 @@ class BaseCaseGenerator(ABC):
             y1 = max(y1, domain_x / max(nx, 1) / 500.0)
             # Walls at both y ends: at high Re the default count cannot reach the y⁺
             # target at the capped growth rate (a 200 m/s duct gave y⁺ ≈ 600).
-            ny = 2 * _cells_to_reach(domain_y / 2, y1, base=(ny + 1) // 2, cap=60)
+            half = (ny + 1) // 2
+            if math.isfinite(y1) and y1 * half > domain_y / 2:
+                # even uniform cells would be finer than the wall-function target (low Re):
+                # use fewer, so the wall cell is not left in the buffer layer
+                half = max(4, int(domain_y / 2 / y1))
+            ny = 2 * _cells_to_reach(domain_y / 2, y1, base=half, cap=60)
             ctx["ny"] = ny
 
         ctx["_y1_target"]      = y1
@@ -1011,6 +1019,8 @@ class BaseCaseGenerator(ABC):
             # pressure solver need hundreds of sweeps per iteration.
             f = float(ctx.get("_refine", 1.0))
             ny = max(10, round(30 * f))
+            if math.isfinite(y1) and y1 * ny > pipe_r:     # low Re: coarser, so y⁺ reaches the target
+                ny = max(6, int(pipe_r / y1))
             nx = max(20, min(round(pipe_l / (4.0 * pipe_r / ny)), round(2000 * f)))
             dz = round(2.0 * pipe_r * _sin_half, 8)
 

@@ -558,7 +558,7 @@ BACKWARD_FACING_STEP = Benchmark(
     notes="RANS models predict reattachment less precisely than laminar flows (k-ε typically "
           "under-predicts it by 15–20 %), hence the ±10 % tolerance. Uniform inflow developed over "
           "≈ 80 H of channel; wall functions on wall-graded cells. Mesh sensitivity: 23 600 → 42 100 "
-          "cells changes x_r / H by 1.3 % (5.96 → 6.04), so the deviation comes from the turbulence "
+          "cells changes x_r / H by about 1 %, so the deviation comes from the turbulence "
           "model, not the mesh.",
     meta=_BS,
 )
