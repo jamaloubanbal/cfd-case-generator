@@ -291,6 +291,9 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
     tp = case_dir / "constant/turbulenceProperties"
     if tp.exists() and re.search(r"simulationType\s+laminar", tp.read_text()):
         model = "laminar"
+    elif not model and tp.exists():                 # no saved analysis: read the case's model
+        m = re.search(r"RASModel\s+(\w+)\s*;", tp.read_text())
+        model = m.group(1) if m else model
     walls = [p for p, b in case.boundary.items() if b["type"] == "wall" and b["nFaces"]]
     nu = _nu(case_dir, analysis)
     if model == "laminar" or not walls or not nu:
