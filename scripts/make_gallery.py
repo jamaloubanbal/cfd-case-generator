@@ -44,6 +44,10 @@ GALLERY: dict[str, dict] = {
         end_time=320.0, n_cores=6, frames=(1.0, 40), quantity="Uy_rel", cmap="RdBu_r",
         sym=True, label="u_y / U∞", mesh_zoom=(0.06, 0.18, 0.09, 0.15),
     ),
+    "obstacles_diamond_cylinder": dict(
+        end_time=320.0, n_cores=6, frames=(1.0, 40), quantity="Uy_rel", cmap="RdBu_r",
+        sym=True, label="u_y / U∞", mesh_zoom=(0.05, 0.12, 0.06, 0.12),
+    ),
     "dam_break": dict(
         end_time=0.8, frames=(0.02, 40), quantity="alpha.water", cmap="Blues",
         label="water volume fraction α", vmin=0.0, vmax=1.0, mesh_zoom=(0.0, 0.3, 0.0, 0.15),
