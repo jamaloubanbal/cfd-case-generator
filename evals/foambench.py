@@ -203,8 +203,9 @@ def _e2e_one(task: dict, raw: dict, workdir: str, timeout: int) -> dict:
                      "description": task["prompt"]}, raw, workdir, timeout)
 
 
-def e2e(rows: dict, answers: dict, jobs: int, timeout: int) -> dict:
-    todo = [t for t in tasks() if rows.get(t["id"], {}).get("outcome") == "correct"]
+def e2e(rows: dict, answers: dict, jobs: int, timeout: int, only: list[str] | None = None) -> dict:
+    todo = [t for t in tasks() if rows.get(t["id"], {}).get("outcome") == "correct"
+            and (not only or t["category"] in only)]
     out = {}
     with tempfile.TemporaryDirectory(prefix="foambench_") as wd, ProcessPoolExecutor(jobs) as ex:
         futs = {ex.submit(_e2e_one, t, answers[t["id"]]["analysis"], wd, timeout): t for t in todo}
@@ -307,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--collect", action="store_true", help="ask the model (cached answers are kept)")
     ap.add_argument("--delay", type=float, default=4.0, help="seconds between model calls")
-    ap.add_argument("--only", nargs="*", help="categories")
+    ap.add_argument("--only", nargs="*", help="categories (with --e2e: rerun only these, keep the rest)")
     ap.add_argument("--report", action="store_true", help="classify cached answers and write the report")
     ap.add_argument("--e2e", action="store_true", help="also run the requests built as asked")
     ap.add_argument("--model", default=MODEL, help=f"{BACKEND} model (default {MODEL})")
@@ -324,7 +325,9 @@ def main(argv: list[str] | None = None) -> int:
                "rows": {t["id"]: classify(t, answers.get(t["id"])) for t in tasks()},
                "e2e": old.get("e2e")}
         if args.e2e:
-            res["e2e"] = e2e(res["rows"], answers, args.jobs, args.timeout)
+            new = e2e(res["rows"], answers, args.jobs, args.timeout, args.only)
+            # with --only, rerun those categories and keep the other cases' earlier verdicts
+            res["e2e"] = {**(res["e2e"] or {}), **new} if args.only else new
         OUT.mkdir(parents=True, exist_ok=True)
         RESULTS.write_text(json.dumps(res, indent=1))
         (OUT / "foambench_results.md").write_text(report(res))

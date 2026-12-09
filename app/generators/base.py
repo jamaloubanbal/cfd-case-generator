@@ -154,6 +154,26 @@ def _both_grading_str(domain_h: float, n_cells: int, y1: float) -> str:
     return f"((0.5 0.5 {r:.4g})(0.5 0.5 {inv_r:.4g}))"
 
 
+def _graded_then_uniform(length: float, y1: float, dx_max: float) -> tuple[int, str] | None:
+    """Cells and simpleGrading for an edge that grows from *y1* at x = 0 (capped growth rate)
+    only until cells reach *dx_max*, then stays uniform: a wake must not end in metre-long
+    cells (one progression over the whole wake gave ~1.7 m cells at the outlet and the
+    Spalart-Allmaras obstacle run diverged there). None when no graded zone is needed.
+    """
+    if not math.isfinite(y1) or y1 <= 0 or dx_max <= y1 or length <= dx_max:
+        return None
+    g = _MAX_CELL_GROWTH
+    n_g = max(2, math.ceil(math.log(dx_max / y1) / math.log(g)) + 1)
+    l_g = y1 * (g ** n_g - 1.0) / (g - 1.0)
+    rest = length - l_g
+    if rest <= dx_max:
+        return None
+    n_u = math.ceil(rest / dx_max)
+    n = n_g + n_u
+    ratio = g ** (n_g - 1)
+    return n, f"(({l_g / length:.5g} {n_g / n:.5g} {ratio:.4g}) ({rest / length:.5g} {n_u / n:.5g} 1))"
+
+
 def _expansion_ratio(length: float, n: int, first: float) -> float:
     """blockMesh expansion ratio (last cell / first cell) for *n* cells over *length*
     whose first cell is *first* long (geometric progression; 1 if uniform cells suffice)."""
@@ -923,19 +943,24 @@ class BaseCaseGenerator(ABC):
             if math.isfinite(y1):
                 y1 = max(y1, L / (80 * f) / 500.0)      # wall cells at most 500× longer than high
                 nx_left = _cells_to_reach(xo1, y1, base=nx_left, cap=60)
-                nx_right = _cells_to_reach(L - xo2, y1, base=nx_right, cap=80)
+                wake = _graded_then_uniform(L - xo2, y1, (L - xo2) / nx_right)
                 ny_bot = 2 * _cells_to_reach(yo1 / 2, y1, base=(ny_bot + 1) // 2, cap=40)
                 ny_top = 2 * _cells_to_reach((H - yo2) / 2, y1, base=(ny_top + 1) // 2, cap=40)
                 # along the obstacle's faces too, so cell sizes match across the block corners
                 nx_obs = 2 * _cells_to_reach(ow / 2, y1, base=(nx_obs + 1) // 2, cap=40)
                 ny_obs = 2 * _cells_to_reach(oh / 2, y1, base=(ny_obs + 1) // 2, cap=40)
+            else:
+                wake = None
+            if wake is not None:
+                nx_right = wake[0]
             ctx.update(
                 domain_x=L, domain_y=H, domain_z=dz,
                 xo1=xo1, xo2=xo2, yo1=yo1, yo2=yo2,
                 nx_left=nx_left, nx_obs=nx_obs, nx_right=nx_right,
                 ny_bot=ny_bot, ny_obs=ny_obs, ny_top=ny_top,
                 grading_x_left=_ceil_grading_str(xo1, nx_left, y1),        # fine at the obstacle
-                grading_x_right=_floor_grading_str(L - xo2, nx_right, y1),
+                grading_x_right=(_floor_grading_str(L - xo2, nx_right, y1) if wake is None
+                                 else wake[1]),
                 grading_ob_bot=_both_grading_str(yo1, ny_bot, y1),        # floor and obstacle
                 grading_x_obs=_both_grading_str(ow, nx_obs, y1),
                 grading_ob_mid=_both_grading_str(oh, ny_obs, y1),
