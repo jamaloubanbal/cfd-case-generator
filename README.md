@@ -62,6 +62,10 @@ reference data and repaired automatically when they fail**.
   request (speed, Re, Mach), converged, conserves mass, has a suitable wall y⁺ and sane fields,
   and gives a verdict (trustworthy, questionable or unreliable). An LLM can explain the
   verdict and suggest improvements. `cfdgen review case/ --backend gemini`
+- **Works from AI assistants:** an [MCP](https://modelcontextprotocol.io) server lets Claude,
+  Cursor or any MCP client write the setup, generate, run and review cases. The assistant
+  gets no shortcut: its setup goes through the same sanitiser, and runs use the rule-based
+  repair agent inside one workspace folder.
 - **Proves the results:** validation benchmarks, an LLM evaluation with a held-out set, and a
   fault-injection benchmark, all reproducible from the repo.
 
@@ -142,6 +146,15 @@ cfdgen generate examples/dam_break.json -o dambreak/ --run      # no LLM or key 
 ```
 
 No key at all? Use a local model with `--backend ollama` (see [LLM backends](docs/GUIDE.md#llm-backends)).
+
+**From an AI assistant (MCP):** `pip install -e ".[mcp]"`, then register `cfdgen-mcp` with
+Claude Code, Claude Desktop or Cursor, and the assistant can set up, run and judge cases
+itself, through the same sanitiser, repair agent and reviewer
+([details](docs/GUIDE.md#use-it-from-an-ai-assistant-mcp)):
+
+```bash
+claude mcp add cfdgen -- bash -c 'source /usr/share/openfoam/etc/bashrc && exec cfdgen-mcp'
+```
 
 ## How it works
 

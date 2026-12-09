@@ -10,8 +10,12 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 
+[project.optional-dependencies]
+mcp = ["mcp>=2,<3"]          # the MCP server (cfdgen-mcp)
+
 [project.scripts]
 cfdgen = "app.cli:main"
+cfdgen-mcp = "app.mcp_server:main"
 
 # Templates live next to app/ (templates/), so install in editable mode: pip install -e .
 [tool.setuptools.packages.find]

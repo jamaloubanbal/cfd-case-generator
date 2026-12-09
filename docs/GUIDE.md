@@ -7,6 +7,7 @@ The [README](../README.md) gives the overview. This guide covers everything in d
 - [LLM backends](#llm-backends)
 - [Your own geometry: SALOME mesh import](#your-own-geometry-salome-mesh-import)
 - [Running a generated case](#running-a-generated-case)
+- [Use it from an AI assistant (MCP)](#use-it-from-an-ai-assistant-mcp)
 - [Run-and-fix agent](#run-and-fix-agent)
 - [Validation](#validation)
 - [LLM evaluation](#llm-evaluation)
@@ -266,6 +267,46 @@ start-up in the development environment (MPICH), so runs are serial by default.
   shows spurious backflow; the interior is unaffected. A hexahedral mesh does not show it.
 
 Tested by `tests/test_saturne.py` (skipped where code_saturne is not installed, as in CI).
+
+---
+
+## Use it from an AI assistant (MCP)
+
+`cfdgen-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (stdio).
+With it, an assistant such as Claude Code, Claude Desktop or Cursor reads the user's problem,
+writes the analysis itself and drives the rest of the pipeline. It gets no shortcut around
+the safeguards: every setup goes through the sanitiser, and runs use the rule-based repair
+agent.
+
+```bash
+pip install -e ".[mcp]"
+# Claude Code (OpenFOAM must be sourced in the server's shell to run cases)
+claude mcp add cfdgen -- bash -c 'source /usr/share/openfoam/etc/bashrc && exec cfdgen-mcp'
+```
+
+Claude Desktop (`claude_desktop_config.json`) or Cursor (`.cursor/mcp.json`):
+
+```json
+{"mcpServers": {"cfdgen": {
+  "command": "bash",
+  "args": ["-c", "source /usr/share/openfoam/etc/bashrc && exec /path/to/.venv/bin/cfdgen-mcp"],
+  "env": {"CFDGEN_MCP_WORKSPACE": "/home/me/cfdgen_cases"}}}}
+```
+
+| Tool | What it does |
+|---|---|
+| `analysis_schema` | The analysis format, with the supported solvers, geometries and turbulence models |
+| `prepare_setup` | Sanitise an analysis without writing anything: corrections, what cannot be represented, physics checks |
+| `describe_problem` | Let the server's own LLM write the analysis (needs that backend's key in the server's environment) |
+| `generate_case` | Write the OpenFOAM case into the workspace |
+| `start_run` / `run_status` / `stop_run` | Run it in the background with the repair agent; poll residuals, convergence trend and repairs |
+| `review_case` | The result reviewer's verdict (trustworthy, questionable or unreliable) and its checks |
+| `list_cases` | Cases in the workspace |
+
+Cases are written only inside the workspace (`CFDGEN_MCP_WORKSPACE`, default
+`~/cfdgen_cases`), under plain names (no folders or `..`). Existing cases are replaced only
+with `overwrite=true`, and never while running. `python scripts/mcp_smoke.py <folder>` checks
+the whole chain through a real MCP client.
 
 ---
 
@@ -547,6 +588,7 @@ app/
 │                           # physics checks, case output, run / results tabs,
 │                           # live monitor and log analyser
 ├── live_run.py             # background run (repair agent or code_saturne), live data, trend
+├── mcp_server.py           # MCP server (cfdgen-mcp): tools for AI assistants
 ├── llm.py                  # Claude, Ollama and OpenAI-compatible backends (structured outputs)
 ├── schema.py               # JSON schema the LLM must follow
 ├── sanitize.py             # unit / range / regime / compatibility repair of the analysis
