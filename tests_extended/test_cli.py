@@ -1,6 +1,7 @@
 """Tests for the cfdgen command-line interface and the shipped examples."""
 
 import json
+import shutil
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,6 +19,9 @@ def test_examples_are_clean_and_generate(example, tmp_path):
     assert data["description"]
     _, notes = sanitize_analysis(data["analysis"])
     assert notes == [], f"example needs automatic corrections: {notes}"
+    if data["analysis"].get("geometry_type") == "shapes_2d" and not (
+            shutil.which("gmsh") and shutil.which("ideasUnvToFoam")):
+        pytest.skip("shapes_2d examples are meshed with gmsh and imported with OpenFOAM")
     assert main(["generate", str(example), "-o", str(tmp_path / "case")]) == 0
     assert (tmp_path / "case" / "Allrun").exists()
 
