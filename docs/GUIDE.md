@@ -314,6 +314,41 @@ Claude Desktop (`claude_desktop_config.json`) or Cursor (`.cursor/mcp.json`):
 | `review_case` | The result reviewer's verdict (trustworthy, questionable or unreliable) and its checks |
 | `list_cases` | Cases in the workspace |
 
+### Example session
+
+The user asks the assistant: *"Water at 1 cm/s in a 2 m long, 60 cm high channel flows past a
+10 cm diamond-shaped obstacle and a cylinder of 5 cm radius further downstream. Steady,
+laminar, Re = 20. Simulate it and tell me if the result can be trusted."* The assistant reads
+`analysis_schema`, writes the analysis (geometry `shapes_2d`: a 45°-rotated square and a
+circle), and calls the tools. The results below are what the server returned (shortened):
+
+```text
+prepare_setup   corrections: none · not_represented: none
+                checks: Laminar regime (Re = 20) · Wall treatment (laminar) · ~20,000 cells (2-D)
+generate_case   diamond_re20: simpleFoam · shapes_2d · laminar · 22 files (incl. domain.geo)
+start_run       run_id dlbISC00Exc · simpleFoam · steady · up to 1000 iterations
+run_status      10 s   solving   iteration 329   converging: falling 0.36 decades / 100 iterations
+run_status      20 s   solving   iteration 675   converged: all residuals below 1e-4
+run_status      30 s   success   iteration 893   converged
+review_case     trustworthy
+                Convergence   pass  converged in 893 iterations (residual control met)
+                Request       pass  Re 20, description says 20
+                Mass balance  pass  net flux 0.00 % of the inflow
+                Fields        pass  finite and plausible (max |U| 0.0173 m/s)
+```
+
+The same tools also stop an assistant from overpromising. Asked for *"supersonic Mach 3 air
+flow over a 15 degree wedge with rhoCentralFoam"*, `prepare_setup` corrects the inlet speed
+to Mach 3 and returns, in `not_represented`:
+
+```text
+Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.
+Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam);
+this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow.
+```
+
+The server's instructions ask the assistant to read these back to the user before going on.
+
 Cases are written only inside the workspace (`CFDGEN_MCP_WORKSPACE`, default
 `~/cfdgen_cases`), under plain names (no folders or `..`). Existing cases are replaced only
 with `overwrite=true`, and never while running. `python scripts/mcp_smoke.py <folder>` checks

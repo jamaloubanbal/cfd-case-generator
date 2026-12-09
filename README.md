@@ -165,6 +165,14 @@ itself, through the same sanitiser, repair agent and reviewer
 claude mcp add cfdgen -- bash -c 'source /usr/share/openfoam/etc/bashrc && exec cfdgen-mcp'
 ```
 
+Asked to simulate *"water past a 10 cm diamond and a 5 cm cylinder in a channel, steady, laminar,
+Re = 20"*, an assistant chains the tools in about 30 s ([full session](docs/GUIDE.md#example-session)):
+
+```text
+prepare_setup → no corrections, nothing unrepresentable · generate_case → simpleFoam, shapes_2d (gmsh)
+start_run / run_status → converged in 893 iterations · review_case → trustworthy (Re 20 as asked, mass 0.00 %)
+```
+
 ## How it works
 
 ```mermaid
