@@ -916,19 +916,32 @@ class BaseCaseGenerator(ABC):
             ny_bot   = max(round(10 * f), round(yo1 / H * 40 * f))
             ny_obs   = max(round(10 * f), round(oh  / H * 40 * f))
             ny_top   = max(round(10 * f), round((H - yo2) / H * 40 * f))
+            # Wall-function cells on every wall: the channel floor and ceiling AND the obstacle's
+            # four faces (grading only the channel walls left the obstacle at y⁺ ≈ 500-3000 with
+            # k-ω SST). Columns grade in x towards the obstacle; the top and bottom rows grade
+            # in y towards both the channel wall and the obstacle.
+            if math.isfinite(y1):
+                y1 = max(y1, L / (80 * f) / 500.0)      # wall cells at most 500× longer than high
+                nx_left = _cells_to_reach(xo1, y1, base=nx_left, cap=60)
+                nx_right = _cells_to_reach(L - xo2, y1, base=nx_right, cap=80)
+                ny_bot = 2 * _cells_to_reach(yo1 / 2, y1, base=(ny_bot + 1) // 2, cap=40)
+                ny_top = 2 * _cells_to_reach((H - yo2) / 2, y1, base=(ny_top + 1) // 2, cap=40)
+                # along the obstacle's faces too, so cell sizes match across the block corners
+                nx_obs = 2 * _cells_to_reach(ow / 2, y1, base=(nx_obs + 1) // 2, cap=40)
+                ny_obs = 2 * _cells_to_reach(oh / 2, y1, base=(ny_obs + 1) // 2, cap=40)
             ctx.update(
                 domain_x=L, domain_y=H, domain_z=dz,
                 xo1=xo1, xo2=xo2, yo1=yo1, yo2=yo2,
                 nx_left=nx_left, nx_obs=nx_obs, nx_right=nx_right,
                 ny_bot=ny_bot, ny_obs=ny_obs, ny_top=ny_top,
-                # Block-specific grading:
-                # Bottom row (B0,B1,B2): wall at y=0
-                grading_ob_bot=_floor_grading_str(yo1, ny_bot, y1),
-                _y1_actual=_first_cell_height(yo1, ny_bot, y1),
-                # Middle blocks (B3,B5): no horizontal walls → uniform
-                grading_ob_mid="1",
-                # Top row (B6,B7,B8): wall at y=domain_y
-                grading_ob_top=_ceil_grading_str(H - yo2, ny_top, y1),
+                grading_x_left=_ceil_grading_str(xo1, nx_left, y1),        # fine at the obstacle
+                grading_x_right=_floor_grading_str(L - xo2, nx_right, y1),
+                grading_ob_bot=_both_grading_str(yo1, ny_bot, y1),        # floor and obstacle
+                grading_x_obs=_both_grading_str(ow, nx_obs, y1),
+                grading_ob_mid=_both_grading_str(oh, ny_obs, y1),
+                grading_ob_top=_both_grading_str(H - yo2, ny_top, y1),    # obstacle and ceiling
+                _y1_actual=max(_first_cell_height(yo1, ny_bot, y1, both=True),
+                               _first_cell_height(xo1, nx_left, y1)),
             )
 
         elif geometry_type == "backstep":

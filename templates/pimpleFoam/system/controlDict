@@ -28,7 +28,7 @@ deltaT          {{ delta_t }};
 
 adjustTimeStep  yes;
 
-maxCo           0.8;
+maxCo           {{ 0.8 if turb_model == 'laminar' else 5 }};   // RANS: PIMPLE outer passes (fvSolution)
 
 writeControl    timeStep;
 

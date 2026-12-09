@@ -83,22 +83,23 @@ vertices
 
 blocks
 (
+    // Grading: columns towards the obstacle in x; top/bottom rows towards both of their walls in y
     // B0 bottom-left  — wall at y=0 (floor)
-    hex ( 0  1  5  4 16 17 21 20) ({{ nx_left }}  {{ ny_bot }} 1) simpleGrading (1 {{ grading_ob_bot }} 1)
+    hex ( 0  1  5  4 16 17 21 20) ({{ nx_left }}  {{ ny_bot }} 1) simpleGrading ({{ grading_x_left | default("1") }} {{ grading_ob_bot }} 1)
     // B1 bottom-center (below obstacle) — wall at y=0 (floor)
-    hex ( 1  2  6  5 17 18 22 21) ({{ nx_obs }}   {{ ny_bot }} 1) simpleGrading (1 {{ grading_ob_bot }} 1)
+    hex ( 1  2  6  5 17 18 22 21) ({{ nx_obs }}   {{ ny_bot }} 1) simpleGrading ({{ grading_x_obs | default("1") }} {{ grading_ob_bot }} 1)
     // B2 bottom-right — wall at y=0 (floor)
-    hex ( 2  3  7  6 18 19 23 22) ({{ nx_right }} {{ ny_bot }} 1) simpleGrading (1 {{ grading_ob_bot }} 1)
+    hex ( 2  3  7  6 18 19 23 22) ({{ nx_right }} {{ ny_bot }} 1) simpleGrading ({{ grading_x_right | default("1") }} {{ grading_ob_bot }} 1)
     // B3 mid-left (left of obstacle) — no y-walls
-    hex ( 4  5  9  8 20 21 25 24) ({{ nx_left }}  {{ ny_obs }} 1) simpleGrading (1 {{ grading_ob_mid }} 1)
+    hex ( 4  5  9  8 20 21 25 24) ({{ nx_left }}  {{ ny_obs }} 1) simpleGrading ({{ grading_x_left | default("1") }} {{ grading_ob_mid }} 1)
     // B5 mid-right (right of obstacle) — no y-walls
-    hex ( 6  7 11 10 22 23 27 26) ({{ nx_right }} {{ ny_obs }} 1) simpleGrading (1 {{ grading_ob_mid }} 1)
+    hex ( 6  7 11 10 22 23 27 26) ({{ nx_right }} {{ ny_obs }} 1) simpleGrading ({{ grading_x_right | default("1") }} {{ grading_ob_mid }} 1)
     // B6 top-left  — wall at y=domain_y (top)
-    hex ( 8  9 13 12 24 25 29 28) ({{ nx_left }}  {{ ny_top }} 1) simpleGrading (1 {{ grading_ob_top }} 1)
+    hex ( 8  9 13 12 24 25 29 28) ({{ nx_left }}  {{ ny_top }} 1) simpleGrading ({{ grading_x_left | default("1") }} {{ grading_ob_top }} 1)
     // B7 top-center (above obstacle) — wall at y=domain_y (top)
-    hex ( 9 10 14 13 25 26 30 29) ({{ nx_obs }}   {{ ny_top }} 1) simpleGrading (1 {{ grading_ob_top }} 1)
+    hex ( 9 10 14 13 25 26 30 29) ({{ nx_obs }}   {{ ny_top }} 1) simpleGrading ({{ grading_x_obs | default("1") }} {{ grading_ob_top }} 1)
     // B8 top-right — wall at y=domain_y (top)
-    hex (10 11 15 14 26 27 31 30) ({{ nx_right }} {{ ny_top }} 1) simpleGrading (1 {{ grading_ob_top }} 1)
+    hex (10 11 15 14 26 27 31 30) ({{ nx_right }} {{ ny_top }} 1) simpleGrading ({{ grading_x_right | default("1") }} {{ grading_ob_top }} 1)
 );
 
 edges

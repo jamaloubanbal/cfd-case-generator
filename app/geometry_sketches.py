@@ -243,7 +243,7 @@ inlet      STL      outlet""",
  └──────────────────────────┘
             walls
  inlet                 outlet""",
-        "2-D channel with obstacles (rectangles, circles, polygons) — gmsh triangles, "
+        "2-D channel with obstacles (rectangles, circles, polygons) — gmsh triangles, wall layers for RANS, "
         "refined near the bodies",
     ),
 }

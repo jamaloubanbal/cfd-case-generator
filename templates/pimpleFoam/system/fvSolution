@@ -94,9 +94,15 @@ solvers
 
 PIMPLE
 {
+{% if turb_model == 'laminar' %}
     // PISO mode (one outer pass), as in the OpenFOAM tutorials for vortex shedding:
     // 2 outer passes doubled the cost per step without changing the Strouhal number.
     nOuterCorrectors    1;
+{% else %}
+    // RANS: wall-function cells are thin, and Co ≤ 0.8 in them cut the time step ~10×.
+    // PIMPLE mode instead: Co up to 5 (controlDict), 3 under-relaxed outer passes per step.
+    nOuterCorrectors    3;
+{% endif %}
     nCorrectors         2;
     nNonOrthogonalCorrectors 1;
     pRefCell        0;
@@ -120,19 +126,31 @@ relaxationFactors
 {
     equations
     {
-        U               1;
+{% set r = 1 if turb_model == 'laminar' else 0.7 %}
+        U               {{ r }};
         UFinal          1;
 {% if turb_model in ('kEpsilon', 'kOmegaSST') %}
-        k               1;
+        k               {{ r }};
+        kFinal          1;
 {% endif %}
 {% if turb_model == 'kEpsilon' %}
-        epsilon         1;
+        epsilon         {{ r }};
+        epsilonFinal    1;
 {% elif turb_model == 'kOmegaSST' %}
-        omega           1;
+        omega           {{ r }};
+        omegaFinal      1;
 {% elif turb_model == 'SpalartAllmaras' %}
-        nuTilda         1;
+        nuTilda         {{ r }};
+        nuTildaFinal    1;
 {% endif %}
     }
+{% if turb_model != 'laminar' %}
+    fields
+    {
+        p               0.3;
+        pFinal          1;
+    }
+{% endif %}
 }
 
 // ************************************************************************* //

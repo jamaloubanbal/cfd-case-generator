@@ -659,9 +659,12 @@ tests_extended/             # extended tests, run manually
 - **Results are a starting point.** Meshes are coarse 2-D (one cell thick) or axisymmetric.
   For production use, check mesh independence and y⁺, and validate against reference data.
 - **Turbulence modelling.** Laminar or RANS (`kEpsilon`, `kOmegaSST`, `SpalartAllmaras`) with
-  wall functions; no LES/DES and no low-Re wall resolution. Only the cylinder mesh sizes its
-  wall cells for the wall-function target; at very high Re the other geometries' first cell
-  can exceed y⁺ ≈ 300 (the y⁺ check reports this; increase the mesh refinement).
+  wall functions; no LES/DES and no low-Re wall resolution. The channel, pipe, cylinder,
+  rectangular obstacle (all four faces) and gmsh obstacle meshes size their wall cells for the
+  wall-function target; at very high Re the other geometries' first cell can exceed y⁺ ≈ 300
+  (the y⁺ check reports this; increase the mesh refinement). Transient RANS runs use PIMPLE
+  outer passes with Courant numbers up to 5, so the thin wall cells do not shrink the time
+  step; long transient RANS runs at high Re still take hours on a laptop.
 - **Validation coverage.** Laminar steady and unsteady flow, natural convection and one
   turbulent (RANS) separated flow. No compressible or free-surface benchmark yet.
 - **Boundary conditions.** Uniform inflow, zero-gradient / fixed-pressure outlets, no-slip
@@ -670,10 +673,9 @@ tests_extended/             # extended tests, run manually
   coarse far-field mesh, not a true NACA profile. Import a SALOME mesh or an STL for an exact
   shape.
 - **Obstacles from a description (`shapes_2d`).** 2-D only, at most 8 obstacles, none touching
-  the channel walls (a ramp or a step on a wall is not representable). The gmsh mesh refines
-  near the obstacles by their size but has no boundary-layer cells: for k-ω SST at high Re
-  the wall y⁺ comes out too large (the reviewer flags it); Spalart-Allmaras and laminar flow
-  were fine in the audit.
+  the channel walls (a ramp or a step on a wall is not representable). For RANS, gmsh grows
+  quad boundary-layer cells from the obstacles and channel walls (first cell for y⁺ ≈ 40,
+  growth 1.2, fans at sharp corners).
 - **Imported meshes.** UNV only (not MED), no free-surface cases, and no automatic y⁺/resolution
   estimate (checkMesh runs instead).
 - **Wall roughness** is one sand-grain height for all walls, with OpenFOAM's rough wall functions
