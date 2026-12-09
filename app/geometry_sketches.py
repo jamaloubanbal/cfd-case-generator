@@ -231,6 +231,21 @@ inlet1   walls    outlet""",
 inlet      STL      outlet""",
         "Custom STL geometry — snappyHexMesh background + surface refinement",
     ),
+
+    # ------------------------------------------------------------------
+    # shapes_2d — channel with obstacles described in words, meshed by gmsh
+    # ------------------------------------------------------------------
+    "shapes_2d": (
+        """            walls
+ ┌──────────────────────────┐
+→│    ◇         ●      ▲    │→
+→│  obstacles (any number)  │→
+ └──────────────────────────┘
+            walls
+ inlet                 outlet""",
+        "2-D channel with obstacles (rectangles, circles, polygons) — gmsh triangles, "
+        "refined near the bodies",
+    ),
 }
 
 # Human-readable labels for each geometry type
@@ -248,6 +263,7 @@ GEOMETRY_LABELS: dict[str, str] = {
     "airfoil":              "2-D Airfoil (C/H-grid)",
     "stl_import":           "Custom STL (snappyHexMesh)",
     "imported_mesh":        "Imported SALOME Mesh",
+    "shapes_2d":            "Channel + Obstacles (gmsh)",
 }
 
 

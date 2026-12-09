@@ -19,7 +19,7 @@ SOLVERS: tuple[str, ...] = (
 TURB_MODELS: tuple[str, ...] = ("laminar", "kEpsilon", "kOmegaSST", "SpalartAllmaras")
 GEOMETRIES: tuple[str, ...] = (
     "channel", "cavity", "t_junction", "rectangular_obstacle", "backstep",
-    "dambreak", "cylinder", "pipe", "airfoil", "plume", "flat_plate",
+    "dambreak", "cylinder", "pipe", "airfoil", "plume", "flat_plate", "shapes_2d",
 )
 
 GEOMETRY_PARAM_KEYS: tuple[str, ...] = (
@@ -36,6 +36,8 @@ GEOMETRY_PARAM_KEYS: tuple[str, ...] = (
 _NUM = {"type": "number"}
 _NULLABLE_NUM = {"anyOf": [{"type": "number"}, {"type": "null"}]}
 _STR = {"type": "string"}
+
+from app.shapes import SPEC_SCHEMA as SHAPES_SPEC_SCHEMA  # noqa: E402
 
 
 def _obj(properties: dict) -> dict:
@@ -95,5 +97,6 @@ ANALYSIS_SCHEMA: dict = _obj({
     "turb_model": {"type": "string", "enum": list(TURB_MODELS)},
     "geometry_type": {"type": "string", "enum": list(GEOMETRIES)},
     "geometry_params": _obj({k: _NULLABLE_NUM for k in GEOMETRY_PARAM_KEYS}),
+    "shapes": {"anyOf": [SHAPES_SPEC_SCHEMA, {"type": "null"}]},     # geometry "shapes_2d" only
     "warnings": {"type": "array", "items": _STR},
 })

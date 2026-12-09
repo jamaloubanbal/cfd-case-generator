@@ -14,7 +14,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     OMPI_MCA_btl_vader_single_copy_mechanism=none
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openfoam openmpi-bin python3 python3-venv \
+ && apt-get install -y --no-install-recommends openfoam openmpi-bin gmsh python3 python3-venv \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

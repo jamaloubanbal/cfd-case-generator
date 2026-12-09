@@ -133,6 +133,14 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
             notes.append(f"Geometry {geometry!r} is not available for {solver} — using 'channel'.")
             geometry = "channel"
         a["geometry_type"] = geometry
+    if a.get("geometry_type") == "shapes_2d":
+        from app.shapes import ShapeError, validate
+        try:
+            a["shapes"], _ = validate(a.get("shapes"))
+        except ShapeError as exc:
+            raise AnalysisError(f"The obstacle layout cannot be meshed: {exc}.") from exc
+    else:
+        a["shapes"] = None
 
     # ── Fluid properties ─────────────────────────────────────────────────────
     fluid = a.get("fluid") if isinstance(a.get("fluid"), dict) else {}
@@ -526,7 +534,7 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
         return []
     out = []
     geometry = a.get("geometry_type")
-    own_mesh = geometry in ("stl_import", "imported_mesh", "t_junction")   # (its branch is an inlet)
+    own_mesh = geometry in ("stl_import", "imported_mesh", "t_junction", "shapes_2d")   # (its branch is an inlet)
     m = _PLUME.search(text)
     if m and not own_mesh and geometry != "plume":
         shape = _GEOMETRY_WORDS.get(geometry, f"the built-in '{geometry}' geometry")

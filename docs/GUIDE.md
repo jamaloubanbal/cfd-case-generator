@@ -24,11 +24,21 @@ Target: **OpenFOAM v1912** (ESI, openfoam.com), including the Debian/Ubuntu `ope
 
 | Solver | Physics | Geometries |
 |---|---|---|
-| `simpleFoam` | Steady incompressible | lid-driven cavity (moving top wall), flat plate (boundary layer, freestream far field), channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), STL import (snappyHexMesh) |
+| `simpleFoam` | Steady incompressible | lid-driven cavity (moving top wall), flat plate (boundary layer, freestream far field), channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), **channel with obstacles described in words** (rectangles, rotated rectangles such as a diamond, circles, polygons; meshed with gmsh), STL import (snappyHexMesh) |
 | `pimpleFoam` | Transient incompressible | same as simpleFoam |
 | `rhoSimpleFoam` | Steady compressible (Ma > 0.3) | same as simpleFoam |
 | `buoyantSimpleFoam` | Steady buoyancy-driven flow | differentially heated cavity; axisymmetric plume from a hot source into open surroundings (wedge, RANS) |
 | `interFoam` | Two-phase free surface (VOF) | dam break |
+
+**Obstacles from a description (`shapes_2d`).** When no built-in geometry matches ("two
+square cylinders side by side", "a diamond-shaped obstacle", "a triangle and a circle in a
+channel"), the model fills a small spec: channel length and height, and up to 8 obstacles
+(`rectangle` with optional `angle_deg`, `circle`, `polygon`). The LLM writes no meshing code:
+`app/shapes.py` checks the spec (inside the channel, not touching each other, polygon edges
+not crossing), writes the gmsh script from its numbers, refines the mesh near the obstacles,
+and passes the mesh through the same import path as a SALOME mesh. The script is kept in the
+case as `domain.geo` (open it in gmsh to see or edit the geometry). Needs `gmsh` installed
+(`apt install gmsh`; included in the Docker image).
 
 Flow models: `laminar`, or RANS with `kEpsilon`, `kOmegaSST` or `SpalartAllmaras` (interFoam is
 laminar).

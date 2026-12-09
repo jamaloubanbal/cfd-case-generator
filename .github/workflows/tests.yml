@@ -33,7 +33,7 @@ jobs:
       - name: Install OpenFOAM (Ubuntu package)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends openfoam openmpi-bin
+          sudo apt-get install -y --no-install-recommends openfoam openmpi-bin gmsh
       - run: pip install -r requirements-dev.txt
       - name: Run generated cases in OpenFOAM
         shell: bash
@@ -55,7 +55,7 @@ jobs:
       - name: Install OpenFOAM (Ubuntu package)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends openfoam openmpi-bin
+          sudo apt-get install -y --no-install-recommends openfoam openmpi-bin gmsh
       - run: pip install -r requirements-dev.txt
       - name: Compare generated cases with reference data
         shell: bash

@@ -22,7 +22,7 @@ reference data and repaired automatically when they fail**.
 | **LLM understanding, unseen descriptions** | free Gemini model: **100 %** fully correct setups; local 7B model: 40 % raw → **80 %** with the sanitiser — [evaluation](docs/evaluation/results.md) |
 | **Description → judged result** | 30 descriptions run end to end with no human in the loop (Gemini answers, rule-based repairs, result reviewer): **25 trustworthy**, 8 of 10 on unseen descriptions — [benchmark](docs/evaluation/e2e_results.md) |
 | **Run-and-fix agent** | 10 injected faults: rules alone repair **6**, rules + Gemini repair **10** — [benchmark](docs/evaluation/agent_results.md) |
-| **Tested in OpenFOAM** | 43 generated cases (5 solvers, 11 geometries, 4 flow models, rough walls, plus imported meshes including a real SALOME export) meshed and run in CI on every push |
+| **Tested in OpenFOAM** | 44 generated cases (5 solvers, 12 geometries, 4 flow models, rough walls, plus imported meshes including a real SALOME export) meshed and run in CI on every push |
 
 ## What it does
 
@@ -33,7 +33,9 @@ reference data and repaired automatically when they fail**.
   and shows every correction. When the description asks for something the generator cannot
   represent, it says so in red before anything runs.
 - **Generates complete OpenFOAM cases:** 5 solvers (steady/transient incompressible,
-  compressible, natural convection and plumes, free surface), 11 meshed geometries plus STL import,
+  compressible, natural convection and plumes, free surface), 11 meshed geometries plus STL import
+  and **channels with obstacles described in words** (diamonds, several bodies, polygons; meshed
+  with gmsh from a checked spec, no LLM-written code),
   laminar or RANS, serial or parallel runs. Among them: lid-driven cavities, flat-plate boundary
   layers with a free-stream far field, axisymmetric buoyant plumes (with Sutherland's viscosity
   law when asked), and **rough walls**: "a commercial steel pipe" or "roughness 0.5 mm" sets

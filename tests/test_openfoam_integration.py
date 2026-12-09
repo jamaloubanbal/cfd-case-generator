@@ -136,6 +136,22 @@ def _case_matrix() -> list[tuple[str, str, dict]]:
     a.update({k: copy.deepcopy(PIPE_ANALYSIS[k]) for k in _GEOMETRY_KEYS if k in PIPE_ANALYSIS})
     a.update(turb_model="kEpsilon", wall_roughness=0.1 * float(a.get("characteristic_length") or 0.1) / 100)
     cases.append(("simpleFoam-pipe-rough_wall", "simpleFoam", a))
+    # Geometry from a description: diamond + circle in a channel, meshed by gmsh (app/shapes.py)
+    if shutil.which("gmsh"):
+        a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+        none = {"radius": None, "width": None, "height": None, "angle_deg": None, "vertices": None}
+        a.update(geometry_type="shapes_2d", turb_model="laminar", characteristic_length=0.1,
+                 fluid={"name": "water", "nu": 5e-5, "rho": 998.0},
+                 shapes={"length": 2.0, "height": 0.6, "obstacles": [
+                     {**none, "shape": "rectangle", "center": [0.4, 0.3], "width": 0.1, "height": 0.1,
+                      "angle_deg": 45},
+                     {**none, "shape": "circle", "center": [0.9, 0.25], "radius": 0.05}]},
+                 boundary_conditions=[
+                     {"patch_name": "inlet", "type": "fixedValue", "values": {"U": [0.01, 0.0, 0.0]}},
+                     {"patch_name": "outlet", "type": "zeroGradient", "values": {"p": 0}},
+                     {"patch_name": "walls", "type": "noSlip", "values": {}},
+                     {"patch_name": "obstacles", "type": "noSlip", "values": {}}])
+        cases.append(("simpleFoam-shapes_2d-laminar", "simpleFoam", a))
     # Parallel run (decomposePar → mpirun → reconstructPar)
     if shutil.which("mpirun"):
         a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)

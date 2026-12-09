@@ -85,6 +85,11 @@ Field meanings:
     flat_plate: channel_length = plate length, channel_height = height of the domain above it.
     source_radius: plume source radius; channel_length/channel_height: the plume domain's
     radius (axis to open side) and height.
+- shapes: only for geometry "shapes_2d", else null. A 2-D channel from x = 0 (inlet) to
+  length (outlet), y = 0 to height (walls), with obstacles inside it: "rectangle" (center,
+  width, height, angle_deg; a diamond is a square at 45 degrees), "circle" (center, radius)
+  or "polygon" (vertices, in order). Unused obstacle fields are null. Obstacles must not
+  touch each other or the channel walls. Name the patches inlet, outlet, walls, obstacles.
 
 Solver choice:
 - rhoSimpleFoam: steady compressible flow (Ma above ~0.3, or described as high-speed,
@@ -111,7 +116,10 @@ t_junction, rectangular_obstacle (bluff body in a channel), backstep (sudden exp
 dambreak, cylinder (2-D circular cylinder in cross-flow), pipe (axisymmetric internal pipe
 flow), airfoil (wing section, blade, NACA profile), plume (axisymmetric buoyant plume or
 jet from a round source on the floor, open sides and top), flat_plate (boundary layer on a
-flat plate in a uniform stream: Blasius, zero-pressure-gradient boundary layer).
+flat plate in a uniform stream: Blasius, zero-pressure-gradient boundary layer),
+shapes_2d (2-D flow in a channel past obstacles that no other geometry matches: several
+obstacles, a diamond, triangle or other polygon, an off-centre or rotated body; fill
+"shapes").
 
 When information is missing, make a physically reasonable assumption and record it in
 warnings.

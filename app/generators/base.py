@@ -399,6 +399,16 @@ GEOMETRY_PATCHES: dict[str, list[dict]] = {
     # Arbitrary STL geometry — background mesh only; STL wall patch added dynamically
     # Mesh imported from SALOME (.unv): patches come from the mesh (analysis["_mesh_patches"])
     "imported_mesh": [],
+    # 2-D channel with obstacles, meshed by gmsh (app/shapes.py), then generated as an imported
+    # mesh; these are the groups it creates
+    "shapes_2d": [
+        {"name": "inlet",     "of_type": "patch", "role": "inlet"},
+        {"name": "outlet",    "of_type": "patch", "role": "outlet"},
+        {"name": "walls",     "of_type": "wall",  "role": "wall"},
+        {"name": "obstacles", "of_type": "wall",  "role": "wall"},
+        {"name": "front",     "of_type": "empty", "role": "frontAndBack"},
+        {"name": "back",      "of_type": "empty", "role": "frontAndBack"},
+    ],
     "stl_import": [
         {"name": "inlet",  "of_type": "patch",    "role": "inlet"},
         {"name": "outlet", "of_type": "patch",    "role": "outlet"},
@@ -421,6 +431,29 @@ MAX_REFINEMENT: float = 4.0
 
 
 class BaseCaseGenerator(ABC):
+    def __init_subclass__(cls, **kwargs):
+        """Every generator meshes a "shapes_2d" geometry first (gmsh, app/shapes.py) and then
+        generates the case on that mesh, exactly as on an imported SALOME mesh."""
+        super().__init_subclass__(**kwargs)
+        gen = cls.__dict__.get("generate")
+        if gen is None or getattr(gen, "_meshes_shapes", False):
+            return
+
+        def generate(self, analysis: dict, output_dir: Path, _gen=gen) -> None:
+            if analysis.get("geometry_type") != "shapes_2d":
+                return _gen(self, analysis, output_dir)
+            from app.shapes import attach_mesh
+            meshed, cleanup = attach_mesh(analysis)
+            try:
+                _gen(self, meshed, output_dir)
+                (Path(output_dir) / "domain.geo").write_text(meshed["_shapes_geo"])
+            finally:
+                cleanup()
+
+        generate._meshes_shapes = True
+        generate.__doc__ = gen.__doc__
+        cls.generate = generate
+
     """
     Abstract base for OpenFOAM case generators.
 
