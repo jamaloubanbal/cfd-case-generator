@@ -27,3 +27,6 @@ venv/
 
 # written by scripts/make_gallery.py (run metadata, partial after --only runs)
 docs/gallery/gallery.json
+
+# Downloaded CI artifacts
+ci-report/
