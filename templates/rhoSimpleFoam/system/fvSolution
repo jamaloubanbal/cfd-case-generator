@@ -87,9 +87,10 @@ SIMPLE
     residualControl
     {
         p               1e-5;
-{% if geometry_type != 'pipe' %}
-{# Pipe: the axial-velocity residual levels off near 0.03 once the flow is fully
-   developed, so pressure and turbulence residuals decide convergence there. #}
+{% if geometry_type != 'pipe' or turb_model == 'laminar' %}
+{# Turbulent pipe: the axial-velocity residual levels off near 0.03 once the flow is fully
+   developed, so pressure and turbulence residuals decide convergence there.  A laminar
+   pipe keeps U: pressure alone settles before the profile has developed. #}
         U               1e-5;
 {% endif %}
         h               1e-5;
