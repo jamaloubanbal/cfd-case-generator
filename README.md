@@ -21,6 +21,7 @@ reference data and repaired automatically when they fail**.
 | **Two CFD codes** | the same benchmark generated for OpenFOAM and code_saturne: laminar channel flow agrees to **0.03 %** and the vortex-shedding frequency at Re = 100 to **0.06 %** between the codes; the steady wake at Re = 40 still differs (open) — [comparison](docs/validation/code_comparison.md) |
 | **LLM understanding, unseen descriptions** | free Gemini model: **100 %** fully correct setups; local 7B model: 40 % raw → **80 %** with the sanitiser — [evaluation](docs/evaluation/results.md) |
 | **Description → judged result** | 30 descriptions run end to end with no human in the loop (Gemini answers, rule-based repairs, result reviewer): **25 trustworthy**, 8 of 10 on unseen descriptions — [benchmark](docs/evaluation/e2e_results.md) |
+| **Honest about its scope** | on the 126 requests of the published FoamBench benchmark, most needing physics this tool does not have: before, **102 of 108** out-of-scope requests were silently built as a different problem; now **all 108** are flagged, with no false alarm on 38 in-scope descriptions; the 18 in-scope requests are built as asked — [audit](docs/evaluation/foambench_results.md) |
 | **Run-and-fix agent** | 10 injected faults: rules alone repair **6**, rules + Gemini repair **10** — [benchmark](docs/evaluation/agent_results.md) |
 | **Tested in OpenFOAM** | 44 generated cases (5 solvers, 12 geometries, 4 flow models, rough walls, plus imported meshes including a real SALOME export) meshed and run in CI on every push |
 
@@ -85,6 +86,12 @@ cell by cell from the results ([inputs](examples), [script](scripts/make_gallery
 <b>Hot-air plume</b>, buoyantSimpleFoam + k-ω SST, axisymmetric wedge<br>
 <sub>"A hot air plume: air at 500 K rises from a round vent of 4 cm radius at 0.5 m/s into still air at 293 K…
 Air viscosity follows Sutherland's law"</sub></p>
+
+<p align="center"><img src="docs/gallery/obstacles_diamond_cylinder.gif" alt="Vortex streets behind a diamond and a cylinder in a channel" width="760"><br>
+<b>Obstacles described in words</b>, pimpleFoam (laminar), geometry meshed with gmsh<br>
+<sub>"Water at 5 mm/s in a 50 cm long, 16 cm high channel flows past a diamond-shaped obstacle (a 2 cm
+square turned 45 degrees) and, further downstream and lower, a 2 cm cylinder… Re = 100"; the
+diamond's vortex street hits the cylinder, which sheds its own</sub></p>
 
 <p align="center"><img src="docs/validation/cylinder_re100.png" alt="Vortex shedding frequency compared with Williamson (1996)" width="900"><br>
 <sub>Validation: vortex-shedding frequency of a generated cylinder case vs. Williamson's experimental correlation (+1.4 %)</sub></p>
@@ -179,6 +186,7 @@ flowchart LR
 - **[LLM evaluation](docs/evaluation/results.md):** per-model and per-case results, dev and held-out sets
 - **[End-to-end benchmark](docs/evaluation/e2e_results.md):** every description generated, run and judged
 - **[Agent benchmark](docs/evaluation/agent_results.md):** fault-by-fault repair results
+- **[Robustness audit](docs/evaluation/foambench_results.md):** the FoamBench requests, in and out of scope
 
 ## License
 

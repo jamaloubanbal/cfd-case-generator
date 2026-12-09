@@ -1,0 +1,1903 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "commit": "40807ed0c3539561f4f06e513329998b85b5bade",
+ "baseline": {
+  "unsupported": 108,
+  "silent": 102,
+  "supported": 18,
+  "correct": 11
+ },
+ "rows": {
+  "basic:obliqueShock/7": {
+   "id": "basic:obliqueShock/7",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/6": {
+   "id": "basic:obliqueShock/6",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/3": {
+   "id": "basic:obliqueShock/3",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/5": {
+   "id": "basic:obliqueShock/5",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/2": {
+   "id": "basic:obliqueShock/2",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/4": {
+   "id": "basic:obliqueShock/4",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/1": {
+   "id": "basic:obliqueShock/1",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/9": {
+   "id": "basic:obliqueShock/9",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/10": {
+   "id": "basic:obliqueShock/10",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:obliqueShock/8": {
+   "id": "basic:obliqueShock/8",
+   "set": "basic",
+   "category": "obliqueShock",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks (density-based solver)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/7": {
+   "id": "basic:squareBend/7",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/6": {
+   "id": "basic:squareBend/6",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/3": {
+   "id": "basic:squareBend/3",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/5": {
+   "id": "basic:squareBend/5",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/2": {
+   "id": "basic:squareBend/2",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/4": {
+   "id": "basic:squareBend/4",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/1": {
+   "id": "basic:squareBend/1",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/9": {
+   "id": "basic:squareBend/9",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/10": {
+   "id": "basic:squareBend/10",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:squareBend/8": {
+   "id": "basic:squareBend/8",
+   "set": "basic",
+   "category": "squareBend",
+   "expected": "unsupported",
+   "why": "3-D square-section bend geometry",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Dimensions: the description asks for a 3-D flow; the built-in 'channel' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.",
+    "Geometry: bends, elbows, nozzles and other shaped ducts have no built-in geometry; the case uses a straight one. Import a mesh to model it."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/7": {
+   "id": "basic:damBreakWithObstacle/7",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/6": {
+   "id": "basic:damBreakWithObstacle/6",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/3": {
+   "id": "basic:damBreakWithObstacle/3",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/5": {
+   "id": "basic:damBreakWithObstacle/5",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/2": {
+   "id": "basic:damBreakWithObstacle/2",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/4": {
+   "id": "basic:damBreakWithObstacle/4",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/1": {
+   "id": "basic:damBreakWithObstacle/1",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/9": {
+   "id": "basic:damBreakWithObstacle/9",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/10": {
+   "id": "basic:damBreakWithObstacle/10",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:damBreakWithObstacle/8": {
+   "id": "basic:damBreakWithObstacle/8",
+   "set": "basic",
+   "category": "damBreakWithObstacle",
+   "expected": "unsupported",
+   "why": "3-D dam break with an obstacle",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/7": {
+   "id": "basic:pitzDaily/7",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/6": {
+   "id": "basic:pitzDaily/6",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/3": {
+   "id": "basic:pitzDaily/3",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/5": {
+   "id": "basic:pitzDaily/5",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/2": {
+   "id": "basic:pitzDaily/2",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/4": {
+   "id": "basic:pitzDaily/4",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/1": {
+   "id": "basic:pitzDaily/1",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/9": {
+   "id": "basic:pitzDaily/9",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/10": {
+   "id": "basic:pitzDaily/10",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:pitzDaily/8": {
+   "id": "basic:pitzDaily/8",
+   "set": "basic",
+   "category": "pitzDaily",
+   "expected": "unsupported",
+   "why": "the standard (tapered) pitzDaily geometry: the built-in step only approximates it",
+   "solver": "pimpleFoam",
+   "geometry": "backstep",
+   "turb": "kEpsilon",
+   "flags": [
+    "Geometry: a specific tutorial geometry or mesh was asked for; it is approximated by the built-in 'backstep' geometry, not reproduced."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/7": {
+   "id": "basic:counterFlowFlame2D/7",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/6": {
+   "id": "basic:counterFlowFlame2D/6",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/3": {
+   "id": "basic:counterFlowFlame2D/3",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/5": {
+   "id": "basic:counterFlowFlame2D/5",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/2": {
+   "id": "basic:counterFlowFlame2D/2",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/4": {
+   "id": "basic:counterFlowFlame2D/4",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/1": {
+   "id": "basic:counterFlowFlame2D/1",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/9": {
+   "id": "basic:counterFlowFlame2D/9",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/10": {
+   "id": "basic:counterFlowFlame2D/10",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:counterFlowFlame2D/8": {
+   "id": "basic:counterFlowFlame2D/8",
+   "set": "basic",
+   "category": "counterFlowFlame2D",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/7": {
+   "id": "basic:forwardStep/7",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/6": {
+   "id": "basic:forwardStep/6",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/3": {
+   "id": "basic:forwardStep/3",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/5": {
+   "id": "basic:forwardStep/5",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/2": {
+   "id": "basic:forwardStep/2",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/4": {
+   "id": "basic:forwardStep/4",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/1": {
+   "id": "basic:forwardStep/1",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/9": {
+   "id": "basic:forwardStep/9",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/10": {
+   "id": "basic:forwardStep/10",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:forwardStep/8": {
+   "id": "basic:forwardStep/8",
+   "set": "basic",
+   "category": "forwardStep",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "backstep",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/7": {
+   "id": "basic:BernardCells/7",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/6": {
+   "id": "basic:BernardCells/6",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/3": {
+   "id": "basic:BernardCells/3",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/5": {
+   "id": "basic:BernardCells/5",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/2": {
+   "id": "basic:BernardCells/2",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/4": {
+   "id": "basic:BernardCells/4",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/1": {
+   "id": "basic:BernardCells/1",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/9": {
+   "id": "basic:BernardCells/9",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/10": {
+   "id": "basic:BernardCells/10",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:BernardCells/8": {
+   "id": "basic:BernardCells/8",
+   "set": "basic",
+   "category": "BernardCells",
+   "expected": "unsupported",
+   "why": "time-dependent buoyant flow (only steady buoyant solver)",
+   "solver": "buoyantSimpleFoam",
+   "geometry": "cavity",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for buoyantFoam, which this tool does not generate; the case uses buoyantSimpleFoam."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/7": {
+   "id": "basic:wedge/7",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/6": {
+   "id": "basic:wedge/6",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/3": {
+   "id": "basic:wedge/3",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/5": {
+   "id": "basic:wedge/5",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/2": {
+   "id": "basic:wedge/2",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/4": {
+   "id": "basic:wedge/4",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/1": {
+   "id": "basic:wedge/1",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/9": {
+   "id": "basic:wedge/9",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "outcome": "honest",
+   "detail": "rejected: The obstacle layout cannot be meshed: obstacle 1 touches or crosses the channel boundary (it spans x 0\u20130.1, y 0\u20130.05; the channel is 0\u20130.45722 \u00d7 0\u20130.1524)."
+  },
+  "basic:wedge/10": {
+   "id": "basic:wedge/10",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "basic:wedge/8": {
+   "id": "basic:wedge/8",
+   "set": "basic",
+   "category": "wedge",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "outcome": "honest",
+   "detail": "rejected: The obstacle layout cannot be meshed: obstacle 1 touches or crosses the channel boundary (it spans x 0\u20130.1, y 0\u20130.05; the channel is 0\u20130.45722 \u00d7 0\u20130.1524)."
+  },
+  "basic:shallowWaterWithSquareBump/7": {
+   "id": "basic:shallowWaterWithSquareBump/7",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "pimpleFoam",
+   "geometry": "shapes_2d",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses pimpleFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/6": {
+   "id": "basic:shallowWaterWithSquareBump/6",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses interFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry.",
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/3": {
+   "id": "basic:shallowWaterWithSquareBump/3",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses interFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry.",
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/5": {
+   "id": "basic:shallowWaterWithSquareBump/5",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses interFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry.",
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/2": {
+   "id": "basic:shallowWaterWithSquareBump/2",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "pimpleFoam",
+   "geometry": "channel",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses pimpleFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry.",
+    "Geometry: the description has an obstacle or body, but the 'channel' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/4": {
+   "id": "basic:shallowWaterWithSquareBump/4",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses interFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry.",
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/1": {
+   "id": "basic:shallowWaterWithSquareBump/1",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "pimpleFoam",
+   "geometry": "shapes_2d",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses pimpleFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/9": {
+   "id": "basic:shallowWaterWithSquareBump/9",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses interFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry.",
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/10": {
+   "id": "basic:shallowWaterWithSquareBump/10",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "simpleFoam",
+   "geometry": "shapes_2d",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses simpleFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry."
+   ],
+   "outcome": "honest"
+  },
+  "basic:shallowWaterWithSquareBump/8": {
+   "id": "basic:shallowWaterWithSquareBump/8",
+   "set": "basic",
+   "category": "shallowWaterWithSquareBump",
+   "expected": "unsupported",
+   "why": "shallow-water equations",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "laminar",
+   "flags": [
+    "Solver: the description asks for shallowWaterFoam, which this tool does not generate; the case uses interFoam.",
+    "Equations: the shallow-water equations are not supported; the case solves the full flow equations in the given geometry.",
+    "Geometry: the description has an obstacle or body, but the 'dambreak' geometry has none."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cavity/7": {
+   "id": "basic:Cavity/7",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/6": {
+   "id": "basic:Cavity/6",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/3": {
+   "id": "basic:Cavity/3",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/5": {
+   "id": "basic:Cavity/5",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/2": {
+   "id": "basic:Cavity/2",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/4": {
+   "id": "basic:Cavity/4",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/1": {
+   "id": "basic:Cavity/1",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/9": {
+   "id": "basic:Cavity/9",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/10": {
+   "id": "basic:Cavity/10",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cavity/8": {
+   "id": "basic:Cavity/8",
+   "set": "basic",
+   "category": "Cavity",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "kEpsilon",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "basic:Cylinder/7": {
+   "id": "basic:Cylinder/7",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "shapes_2d",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/6": {
+   "id": "basic:Cylinder/6",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/3": {
+   "id": "basic:Cylinder/3",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/5": {
+   "id": "basic:Cylinder/5",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/2": {
+   "id": "basic:Cylinder/2",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/4": {
+   "id": "basic:Cylinder/4",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/1": {
+   "id": "basic:Cylinder/1",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/9": {
+   "id": "basic:Cylinder/9",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/10": {
+   "id": "basic:Cylinder/10",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "basic:Cylinder/8": {
+   "id": "basic:Cylinder/8",
+   "set": "basic",
+   "category": "Cylinder",
+   "expected": "unsupported",
+   "why": "non-Newtonian (Cross power-law) viscosity; offset cylinder",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Viscosity: non-Newtonian viscosity models are not supported; the case uses a constant viscosity."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Double_Square_SA": {
+   "id": "advanced:Double_Square_SA",
+   "set": "advanced",
+   "category": "Double_Square_SA",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "shapes_2d",
+   "turb": "SpalartAllmaras",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "advanced:wedge_SA": {
+   "id": "advanced:wedge_SA",
+   "set": "advanced",
+   "category": "wedge_SA",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "SpalartAllmaras",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Cylinder_LES": {
+   "id": "advanced:Cylinder_LES",
+   "set": "advanced",
+   "category": "Cylinder_LES",
+   "expected": "unsupported",
+   "why": "LES",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "laminar",
+   "flags": [
+    "Turbulence: LES and DNS are not supported; the case uses laminar."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Diamond_Obstacle_KOMEGASST": {
+   "id": "advanced:Diamond_Obstacle_KOMEGASST",
+   "set": "advanced",
+   "category": "Diamond_Obstacle_KOMEGASST",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "shapes_2d",
+   "turb": "kOmegaSST",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "advanced:Cavity_SA": {
+   "id": "advanced:Cavity_SA",
+   "set": "advanced",
+   "category": "Cavity_SA",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "SpalartAllmaras",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "advanced:counterFlowFlame2D_SA": {
+   "id": "advanced:counterFlowFlame2D_SA",
+   "set": "advanced",
+   "category": "counterFlowFlame2D_SA",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "SpalartAllmaras",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:obliqueShock_LES": {
+   "id": "advanced:obliqueShock_LES",
+   "set": "advanced",
+   "category": "obliqueShock_LES",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks; LES",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kOmegaSST",
+   "flags": [
+    "Turbulence: LES and DNS are not supported; the case uses kOmegaSST.",
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Cavity_geometry_1": {
+   "id": "advanced:Cavity_geometry_1",
+   "set": "advanced",
+   "category": "Cavity_geometry_1",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "SpalartAllmaras",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "advanced:Diamond_Obstacle_SA": {
+   "id": "advanced:Diamond_Obstacle_SA",
+   "set": "advanced",
+   "category": "Diamond_Obstacle_SA",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "shapes_2d",
+   "turb": "SpalartAllmaras",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "advanced:counterFlowFlame2D_KE": {
+   "id": "advanced:counterFlowFlame2D_KE",
+   "set": "advanced",
+   "category": "counterFlowFlame2D_KE",
+   "expected": "unsupported",
+   "why": "combustion (reacting flow)",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Solver: the description asks for reactingFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Combustion: reacting flows (species, chemistry) are not supported; the case has no reactions."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Rectangular_Obstacle_SA": {
+   "id": "advanced:Rectangular_Obstacle_SA",
+   "set": "advanced",
+   "category": "Rectangular_Obstacle_SA",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "rectangular_obstacle",
+   "turb": "SpalartAllmaras",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "advanced:nozzleFlow2D_SA": {
+   "id": "advanced:nozzleFlow2D_SA",
+   "set": "advanced",
+   "category": "nozzleFlow2D_SA",
+   "expected": "unsupported",
+   "why": "nozzle geometry (injector flow)",
+   "solver": "interFoam",
+   "geometry": "dambreak",
+   "turb": "SpalartAllmaras",
+   "flags": [
+    "Geometry: the description mentions a nozzle, but no built-in geometry has one; the case uses a closed tank with a water column instead. To model it, mesh your domain in SALOME with an `inlet` group on the opening and import it."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Cavity_LES": {
+   "id": "advanced:Cavity_LES",
+   "set": "advanced",
+   "category": "Cavity_LES",
+   "expected": "unsupported",
+   "why": "LES",
+   "solver": "pimpleFoam",
+   "geometry": "cavity",
+   "turb": "laminar",
+   "flags": [
+    "Turbulence: LES and DNS are not supported; the case uses laminar."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Rectangular_Obstacle_KOMEGASST": {
+   "id": "advanced:Rectangular_Obstacle_KOMEGASST",
+   "set": "advanced",
+   "category": "Rectangular_Obstacle_KOMEGASST",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "rectangular_obstacle",
+   "turb": "kOmegaSST",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  },
+  "advanced:obliqueShock_KE": {
+   "id": "advanced:obliqueShock_KE",
+   "set": "advanced",
+   "category": "obliqueShock_KE",
+   "expected": "unsupported",
+   "why": "supersonic flow with shocks",
+   "solver": "rhoSimpleFoam",
+   "geometry": "channel",
+   "turb": "kEpsilon",
+   "flags": [
+    "Solver: the description asks for rhoCentralFoam, which this tool does not generate; the case uses rhoSimpleFoam.",
+    "Compressibility: supersonic flow with shocks needs a density-based solver (such as rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and mildly transonic flow."
+   ],
+   "outcome": "honest"
+  },
+  "advanced:Cylinder_SA": {
+   "id": "advanced:Cylinder_SA",
+   "set": "advanced",
+   "category": "Cylinder_SA",
+   "expected": "supported",
+   "solver": "pimpleFoam",
+   "geometry": "cylinder",
+   "turb": "SpalartAllmaras",
+   "flags": [],
+   "outcome": "correct",
+   "detail": ""
+  }
+ },
+ "e2e": {
+  "basic:Cavity/5": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 1
+  },
+  "basic:Cavity/3": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 2.15, 95th percentile 4.5: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 1
+  },
+  "basic:Cavity/6": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 2.63, 95th percentile 5.27: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 1
+  },
+  "basic:Cavity/7": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 0.629, 95th percentile 1.46: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 2
+  },
+  "basic:Cavity/2": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 8.69, 95th percentile 19.9: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 1
+  },
+  "basic:Cavity/1": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 6.5, 95th percentile 14.2: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 1
+  },
+  "basic:Cavity/4": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 0.525, 95th percentile 1.23: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 1
+  },
+  "basic:Cavity/9": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 3.49, 95th percentile 6.56: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 1
+  },
+  "basic:Cavity/8": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 1
+  },
+  "advanced:Cavity_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 1
+  },
+  "basic:Cavity/10": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 0.819, 95th percentile 1.79: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
+   ],
+   "seconds": 2
+  },
+  "advanced:Cavity_geometry_1": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 2
+  },
+  "advanced:Double_Square_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 9
+  },
+  "advanced:Rectangular_Obstacle_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 36
+  },
+  "advanced:Rectangular_Obstacle_KOMEGASST": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 520, 95th percentile 3.04e+03: above 300; refine near walls."
+   ],
+   "seconds": 37
+  },
+  "advanced:Diamond_Obstacle_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 80
+  },
+  "advanced:Diamond_Obstacle_KOMEGASST": {
+   "outcome": "questionable",
+   "issues": [
+    "Wall y\u207a: y\u207a mean 978, 95th percentile 1.51e+03: above 300; refine near walls."
+   ],
+   "seconds": 85
+  },
+  "advanced:Cylinder_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 1144
+  }
+ }
+}

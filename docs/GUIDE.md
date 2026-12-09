@@ -11,6 +11,7 @@ The [README](../README.md) gives the overview. This guide covers everything in d
 - [Run-and-fix agent](#run-and-fix-agent)
 - [Validation](#validation)
 - [LLM evaluation](#llm-evaluation)
+- [Robustness audit (FoamBench prompts)](#robustness-audit-foambench-prompts)
 - [Examples and gallery](#examples-and-gallery)
 - [Testing](#testing)
 - [Project structure](#project-structure)
@@ -553,6 +554,26 @@ iterations.
 
 ---
 
+## Robustness audit (FoamBench prompts)
+
+[`evals/foambench.py`](../evals/foambench.py) feeds the 126 requests of
+[FoamBench](https://github.com/NLR-Theseus/cfdllmbench) (CFDLLMBench, BSD-3-Clause), a published
+benchmark for LLM agents that reproduce OpenFOAM tutorials, to the tool. Most of them need
+physics this tool does not have, so the audit asks whether the tool is honest about its scope
+rather than computing FoamBench's own score. Before the audit, 102 of the 108 out-of-scope
+requests (supersonic shocks, combustion, shallow water, non-Newtonian fluids, 3-D geometries,
+tutorial meshes) were built silently as a different problem. The scope checks it led to now
+flag all of them, with no false alarm on the 38 in-scope descriptions of the other
+evaluations; the 18 in-scope requests are all built as asked, and run end to end in OpenFOAM
+(8 trustworthy, 10 questionable on wall y⁺). Full results:
+[foambench_results.md](evaluation/foambench_results.md).
+
+```bash
+python -m evals.foambench --report        # cached answers, no API call
+python -m evals.foambench --collect       # ask Gemini again (prompts downloaded from a pinned commit)
+python -m evals.foambench --e2e           # run the in-scope requests in OpenFOAM
+```
+
 ## Examples and gallery
 
 Each file in [`examples/`](../examples) holds a description and the matching analysis, written by
@@ -648,6 +669,11 @@ tests_extended/             # extended tests, run manually
 - **Airfoil geometry.** A rectangular-section body of the requested chord and thickness on a
   coarse far-field mesh, not a true NACA profile. Import a SALOME mesh or an STL for an exact
   shape.
+- **Obstacles from a description (`shapes_2d`).** 2-D only, at most 8 obstacles, none touching
+  the channel walls (a ramp or a step on a wall is not representable). The gmsh mesh refines
+  near the obstacles by their size but has no boundary-layer cells: for k-ω SST at high Re
+  the wall y⁺ comes out too large (the reviewer flags it); Spalart-Allmaras and laminar flow
+  were fine in the audit.
 - **Imported meshes.** UNV only (not MED), no free-surface cases, and no automatic y⁺/resolution
   estimate (checkMesh runs instead).
 - **Wall roughness** is one sand-grain height for all walls, with OpenFOAM's rough wall functions

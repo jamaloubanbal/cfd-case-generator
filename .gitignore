@@ -30,3 +30,4 @@ docs/gallery/gallery.json
 
 # Downloaded CI artifacts
 ci-report/
+evals/foambench_cache/

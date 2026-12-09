@@ -246,7 +246,16 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
         _consistent_rayleigh(a, description, nu, notes)
 
     # ── Flow model must match the regime (only where Re leaves no doubt) ─────
-    if a["solver"] in _INCOMPRESSIBLE + ("rhoSimpleFoam",) and a["Re"] is not None:
+    # A RANS model the user names is their choice, not a model mistake: keep it, and say so
+    asked = _stated_rans_model(description)
+    if asked and a["turb_model"] != asked:
+        notes.append(f"The description asks for the {asked} model — using it (instead of "
+                     f"{a['turb_model']}).")
+        a["turb_model"] = asked
+    if asked and a["Re"] is not None and a["Re"] < _LAMINAR_BELOW:
+        notes.append(f"Re = {a['Re']:.3g} is laminar, but {asked} is kept because the description "
+                     "asks for it.")
+    elif a["solver"] in _INCOMPRESSIBLE + ("rhoSimpleFoam",) and a["Re"] is not None:
         if a["Re"] < _LAMINAR_BELOW and a["turb_model"] != "laminar":
             notes.append(f"Re = {a['Re']:.3g} is laminar — using the laminar model instead of "
                          f"{a['turb_model']}.")
@@ -384,7 +393,8 @@ def _lid_setup(a: dict, nu: float, description: str | None, notes: list[str]) ->
     mesh = a["suggested_mesh"] = dict(a.get("suggested_mesh") or {})
     mesh.update(domain_x=L, domain_y=L, nx=128, ny=128)   # stated cell counts override (below)
     a.update(characteristic_length=L, characteristic_velocity=U, Re=U * L / nu)
-    if a["Re"] < 8000 and a.get("turb_model") != "laminar":   # steady and laminar up to Re ≈ 8000
+    if a["Re"] < 8000 and a.get("turb_model") != "laminar" \
+            and not _stated_rans_model(description):          # steady and laminar up to Re ≈ 8000
         notes.append(f"Re = {a['Re']:.3g}: a lid-driven cavity is laminar below Re ≈ 8000 — using "
                      f"the laminar model instead of {a.get('turb_model')}.")
         a["turb_model"] = "laminar"
@@ -547,12 +557,69 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
     if re.search(r"\b(LES|DNS|large[- ]eddy|direct numerical)\b", text, re.I):
         out.append(f"**Turbulence:** LES and DNS are not supported; the case uses "
                    f"{a.get('turb_model', 'a RANS model')}.")
+    out += _scope_mismatches(a, text, own_mesh)
     steady = a.get("solver") in ("buoyantSimpleFoam", "rhoSimpleFoam", "simpleFoam")
     if steady and _TRANSIENT_WORDS.search(text):
         out.append(f"**Time dependence:** the description asks for a time-dependent flow but "
                    f"{a['solver']} is steady"
                    + (" (there is no transient buoyant solver yet)." if a["solver"] == "buoyantSimpleFoam"
                       else "."))
+    return out
+
+
+# Physics and geometry the generators do not have (each found building a different problem
+# silently in the FoamBench robustness audit, evals/foambench.py)
+_SOLVER_NAME = re.compile(r"\b([a-z][A-Za-z]*Foam)\b")
+_SOLVER_EQUIVALENT = {"pisoFoam": "pimpleFoam", "icoFoam": "pimpleFoam",
+                      "buoyantBoussinesqSimpleFoam": "buoyantSimpleFoam"}
+_PHYSICS_GAPS = [
+    (re.compile(r"\b(supersonic|hypersonic|shock(?:[- ]?waves?|s)?)\b", re.I),
+     "**Compressibility:** supersonic flow with shocks needs a density-based solver (such as "
+     "rhoCentralFoam); this tool's compressible solver, rhoSimpleFoam, is for subsonic and "
+     "mildly transonic flow."),
+    (re.compile(r"\b(combustion|flames?|reacting|chemical reactions?|chemistry|fuel)\b", re.I),
+     "**Combustion:** reacting flows (species, chemistry) are not supported; the case has no "
+     "reactions."),
+    (re.compile(r"\bshallow[- ]water\b", re.I),
+     "**Equations:** the shallow-water equations are not supported; the case solves the full "
+     "flow equations in the given geometry."),
+    (re.compile(r"non[- ]newtonian|generali[sz]ed[- ]newtonian|power[- ]law|cross\b.{0,20}viscosity|"
+                r"carreau|bingham|herschel|casson|shear[- ]thinning|shear[- ]thickening", re.I),
+     "**Viscosity:** non-Newtonian viscosity models are not supported; the case uses a "
+     "constant viscosity."),
+]
+_THREE_D = re.compile(r"\b(3-?D|three[- ]dimensional)\b", re.I)
+_TWO_D = re.compile(r"\b(2-?D|two[- ]dimensional|effectively 2)", re.I)
+_OBSTACLE_WORDS = re.compile(r"\b(obstacles?|bumps?|blocks?|bod(?:y|ies)|bluff)\b", re.I)
+_NO_OBSTACLE = ("channel", "cavity", "dambreak", "pipe", "flat_plate", "plume", "t_junction")
+_DUCT_WORDS = re.compile(r"\b(bends?|elbows?|bent|curved (?:duct|pipe|channel)|venturi|diffuser|"
+                         r"contraction)\b", re.I)
+_TUTORIAL_GEOMETRY = re.compile(r"\b(standard|tutorial|original)\b[^.]{0,60}\b(geometry|mesh)\b", re.I)
+
+
+def _scope_mismatches(a: dict, text: str, own_mesh: bool) -> list[str]:
+    out = []
+    solver, geometry = a.get("solver"), a.get("geometry_type")
+    for name in dict.fromkeys(_SOLVER_NAME.findall(text)):
+        if name in SOLVERS or _SOLVER_EQUIVALENT.get(name) == solver:
+            continue
+        out.append(f"**Solver:** the description asks for {name}, which this tool does not "
+                   f"generate; the case uses {solver}.")
+    out += [msg for rx, msg in _PHYSICS_GAPS if rx.search(text)]
+    if own_mesh:
+        return out
+    if _THREE_D.search(text) and not _TWO_D.search(text):
+        out.append(f"**Dimensions:** the description asks for a 3-D flow; the built-in "
+                   f"'{geometry}' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.")
+    if geometry in _NO_OBSTACLE and _OBSTACLE_WORDS.search(text):
+        out.append(f"**Geometry:** the description has an obstacle or body, but the "
+                   f"'{geometry}' geometry has none.")
+    if _DUCT_WORDS.search(text):
+        out.append("**Geometry:** bends, elbows, nozzles and other shaped ducts have no built-in "
+                   "geometry; the case uses a straight one. Import a mesh to model it.")
+    if _TUTORIAL_GEOMETRY.search(text):
+        out.append(f"**Geometry:** a specific tutorial geometry or mesh was asked for; it is "
+                   f"approximated by the built-in '{geometry}' geometry, not reproduced.")
     return out
 
 
@@ -564,6 +631,16 @@ _SHEDDING_RE = {"cylinder": 47.0, "rectangular_obstacle": 50.0}
 _RE_TOLERANCE = 0.10
 # Unambiguous regimes; between the two the model's choice is kept (transitional flow)
 _LAMINAR_BELOW = 1_000.0
+_RANS_NAMES = [("SpalartAllmaras", r"spalart[- ]?allmaras"),
+               ("kOmegaSST", r"k[- ]?(?:omega|ω)(?:[- ]?sst)?\b|\bsst\b"),
+               ("kEpsilon", r"k[- ]?(?:epsilon|ε)\b")]
+
+
+def _stated_rans_model(description: str | None) -> str | None:
+    """The RANS model the description names, if exactly one is named."""
+    text = description or ""
+    found = [m for m, rx in _RANS_NAMES if re.search(rx, text, re.I)]
+    return found[0] if len(found) == 1 else None
 _TURBULENT_ABOVE = 10_000.0
 _INCOMPRESSIBLE = ("simpleFoam", "pimpleFoam")
 
