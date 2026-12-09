@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cfd-case-generator"
-version = "1.0.0"
+version = "1.0.1"
 description = "Turn a plain-English CFD problem description into a ready-to-run OpenFOAM case."
 readme = "README.md"
 license = { file = "LICENSE" }
