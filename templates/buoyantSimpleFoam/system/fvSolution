@@ -104,7 +104,11 @@ SIMPLE
     residualControl
     {
         p_rgh           1e-5;
+{% if geometry_type != 'pipe' %}
+{# Pipe: the axial-velocity residual levels off near 0.03 once the flow is fully
+   developed, so pressure and turbulence residuals decide convergence there. #}
         U               1e-5;
+{% endif %}
         T               1e-5;
         h               1e-5;
 {% if turb_model in ('kEpsilon', 'kOmegaSST') %}
