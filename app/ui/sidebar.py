@@ -40,13 +40,14 @@ PROVIDERS = {
 
 
 def _default_provider() -> int:
-    """Preselect the first provider whose API key is already in the environment."""
+    """Preselect the first provider whose API key is already in the environment, else Gemini:
+    its key is free, so most visitors of the online demo can get one in a minute."""
     ids = list(PROVIDERS)
     for i, pid in enumerate(ids):
         env = PROVIDERS[pid][2]
         if env and os.environ.get(env) and pid != "openai-compatible":
             return i
-    return 0
+    return ids.index("gemini")
 
 
 def render_sidebar():

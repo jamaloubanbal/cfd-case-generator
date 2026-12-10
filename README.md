@@ -1,11 +1,16 @@
 # CFD Case Generator
 
 [![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
+[![Try it live](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://cfd-case-generator.streamlit.app/)
 
 Describe a fluid-dynamics problem in plain English and get a complete, **ready-to-run
 OpenFOAM case**. An LLM interprets the description; tested code turns it into the mesh,
 boundary conditions, physics models and run scripts. The cases are **run, validated against
 reference data and repaired automatically when they fail**.
+
+**[Try it live](https://cfd-case-generator.streamlit.app/)** (free online demo: a free
+[Gemini API key](https://aistudio.google.com/apikey) is enough; small 2-D cases run in a minute
+or two on the shared server, larger ones are better run locally).
 
 <p align="center">
   <img src="docs/gallery/cylinder_vortex_shedding.gif" alt="Von Kármán vortex street behind a cylinder, generated and run by this project" width="760"><br>
