@@ -1,0 +1,3 @@
+openfoam
+openmpi-bin
+gmsh

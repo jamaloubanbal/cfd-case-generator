@@ -18,6 +18,10 @@ _project_root = Path(__file__).resolve().parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
+from app.foam_env import ensure_openfoam  # noqa: E402
+
+ensure_openfoam()   # hosts that start Streamlit directly cannot source OpenFOAM's bashrc first
+
 import streamlit as st  # noqa: E402
 
 st.set_page_config(page_title="CFD Case Generator", page_icon="🌊", layout="wide")

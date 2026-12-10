@@ -189,7 +189,7 @@ flowchart LR
 
 - **[Guide](docs/GUIDE.md):** supported cases, how it works in detail, LLM backends, running
   cases, the agent and its safety rails, testing, project structure, known limitations
-- **[Deploying](docs/DEPLOY.md):** Docker image, an online demo on Hugging Face Spaces
+- **[Deploying](docs/DEPLOY.md):** Docker image, an online demo on Streamlit Community Cloud (free) or Hugging Face Spaces
 - **[Validation report](docs/validation/results.md):** benchmarks with plots
 - **[LLM evaluation](docs/evaluation/results.md):** per-model and per-case results, dev and held-out sets
 - **[End-to-end benchmark](docs/evaluation/e2e_results.md):** every description generated, run and judged

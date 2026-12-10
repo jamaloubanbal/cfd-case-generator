@@ -32,9 +32,35 @@ docker run --rm -v "$PWD/out:/out" cfd-case-generator \
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` | | Provider keys used when the visitor leaves the key field empty. |
 | `GEMINI_MODEL`, `GROQ_MODEL`, `CFD_CLAUDE_MODEL` | | Default model of each provider. |
 
-## Online demo on Hugging Face Spaces
+## Online demo on Streamlit Community Cloud (free)
 
-A free CPU Space (2 vCPU, 16 GB) runs the quick checks in seconds and the 2-D cases in minutes.
+The repository deploys as it is: `packages.txt` installs OpenFOAM, MPI and gmsh, and the app
+loads OpenFOAM's environment itself at start-up (`app/foam_env.py`), as no shell sources it
+there.
+
+1. On [share.streamlit.io](https://share.streamlit.io), sign in with GitHub and choose
+   **Create app → Deploy a public app from GitHub**.
+2. Repository: `<you>/cfd-case-generator`, branch `main`, main file path `app/main.py`.
+   Under **Advanced settings**: Python **3.12**, and the secrets (TOML), for example:
+
+   ```toml
+   CFD_RUN_TIMEOUT = "600"          # one visitor cannot hold the CPU for long
+   GEMINI_API_KEY = "…"             # optional: then every visitor uses your key and quota
+   ```
+
+   Root-level secrets reach the app as environment variables.
+3. **Deploy.** The first build installs OpenFOAM and takes several minutes. The app sleeps
+   after a few days without visitors and wakes on the next visit. Each push to `main`
+   redeploys it.
+
+The free tier has about 1 GB of memory and shared CPUs: the quick checks and the small 2-D
+cases run, while large or long transient cases are better run locally or in Docker.
+
+## Online demo on Hugging Face Spaces (PRO account)
+
+Since 2026, Docker Spaces need a Hugging Face PRO subscription; free accounts can only create
+static Spaces. With PRO, a CPU Space (2 vCPU, 16 GB) runs the quick checks in seconds and the
+2-D cases in minutes.
 
 1. On huggingface.co: **New Space**, SDK **Docker** (blank template), hardware **CPU basic**.
 2. Push only what the image needs (the Hub refuses binary files such as the README's PNGs and
