@@ -940,7 +940,22 @@ class BaseCaseGenerator(ABC):
             # four faces (grading only the channel walls left the obstacle at y⁺ ≈ 500-3000 with
             # k-ω SST). Columns grade in x towards the obstacle; the top and bottom rows grade
             # in y towards both the channel wall and the obstacle.
-            if math.isfinite(y1):
+            # Not for Spalart-Allmaras: its Spalding wall function holds at any y⁺, and the
+            # thin cells along the obstacle's top and bottom faces run through the whole wake
+            # (structured blocks); SA diverged there in the FoamBench rectangle case (ν̃ ≈ 3000
+            # in the shear layer) while the channel-walls-only mesh was trustworthy.
+            if not math.isfinite(y1) or ctx.get("turb_model") == "SpalartAllmaras":
+                ctx.update(
+                    domain_x=L, domain_y=H, domain_z=dz,
+                    xo1=xo1, xo2=xo2, yo1=yo1, yo2=yo2,
+                    nx_left=nx_left, nx_obs=nx_obs, nx_right=nx_right,
+                    ny_bot=ny_bot, ny_obs=ny_obs, ny_top=ny_top,
+                    grading_ob_bot=_floor_grading_str(yo1, ny_bot, y1),     # channel floor
+                    grading_ob_mid="1",
+                    grading_ob_top=_ceil_grading_str(H - yo2, ny_top, y1),  # channel ceiling
+                    _y1_actual=_first_cell_height(yo1, ny_bot, y1),
+                )
+            else:
                 y1 = max(y1, L / (80 * f) / 500.0)      # wall cells at most 500× longer than high
                 nx_left = _cells_to_reach(xo1, y1, base=nx_left, cap=60)
                 wake = _graded_then_uniform(L - xo2, y1, (L - xo2) / nx_right)
@@ -949,25 +964,23 @@ class BaseCaseGenerator(ABC):
                 # along the obstacle's faces too, so cell sizes match across the block corners
                 nx_obs = 2 * _cells_to_reach(ow / 2, y1, base=(nx_obs + 1) // 2, cap=40)
                 ny_obs = 2 * _cells_to_reach(oh / 2, y1, base=(ny_obs + 1) // 2, cap=40)
-            else:
-                wake = None
-            if wake is not None:
-                nx_right = wake[0]
-            ctx.update(
-                domain_x=L, domain_y=H, domain_z=dz,
-                xo1=xo1, xo2=xo2, yo1=yo1, yo2=yo2,
-                nx_left=nx_left, nx_obs=nx_obs, nx_right=nx_right,
-                ny_bot=ny_bot, ny_obs=ny_obs, ny_top=ny_top,
-                grading_x_left=_ceil_grading_str(xo1, nx_left, y1),        # fine at the obstacle
-                grading_x_right=(_floor_grading_str(L - xo2, nx_right, y1) if wake is None
-                                 else wake[1]),
-                grading_ob_bot=_both_grading_str(yo1, ny_bot, y1),        # floor and obstacle
-                grading_x_obs=_both_grading_str(ow, nx_obs, y1),
-                grading_ob_mid=_both_grading_str(oh, ny_obs, y1),
-                grading_ob_top=_both_grading_str(H - yo2, ny_top, y1),    # obstacle and ceiling
-                _y1_actual=max(_first_cell_height(yo1, ny_bot, y1, both=True),
-                               _first_cell_height(xo1, nx_left, y1)),
-            )
+                if wake is not None:
+                    nx_right = wake[0]
+                ctx.update(
+                    domain_x=L, domain_y=H, domain_z=dz,
+                    xo1=xo1, xo2=xo2, yo1=yo1, yo2=yo2,
+                    nx_left=nx_left, nx_obs=nx_obs, nx_right=nx_right,
+                    ny_bot=ny_bot, ny_obs=ny_obs, ny_top=ny_top,
+                    grading_x_left=_ceil_grading_str(xo1, nx_left, y1),        # fine at the obstacle
+                    grading_x_right=(_floor_grading_str(L - xo2, nx_right, y1) if wake is None
+                                     else wake[1]),
+                    grading_ob_bot=_both_grading_str(yo1, ny_bot, y1),        # floor and obstacle
+                    grading_x_obs=_both_grading_str(ow, nx_obs, y1),
+                    grading_ob_mid=_both_grading_str(oh, ny_obs, y1),
+                    grading_ob_top=_both_grading_str(H - yo2, ny_top, y1),    # obstacle and ceiling
+                    _y1_actual=max(_first_cell_height(yo1, ny_bot, y1, both=True),
+                                   _first_cell_height(xo1, nx_left, y1)),
+                )
 
         elif geometry_type == "backstep":
             L   = float(geo_params.get("channel_length") or ctx.get("domain_x") or char_len * 10)
