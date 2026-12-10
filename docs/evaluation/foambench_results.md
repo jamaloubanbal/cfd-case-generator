@@ -12,7 +12,7 @@ Re-run with `python -m evals.foambench --report` (cached answers) or `--collect`
 The scope checks were written after seeing the baseline below, so these prompts are their development set, not a held-out test. As a guard against overfitting, they raise no warning on any of the 30 descriptions of the [LLM evaluation](results.md) or the 8 [examples](../../examples), all inside the tool's scope. The checks describe the tool's real limits (named solvers it does not generate, shocks, combustion, shallow water, non-Newtonian viscosity, 3-D requests on 2-D geometries, obstacles and shaped ducts the geometry lacks, tutorial meshes), not FoamBench categories.
 
 - **Before this audit** (the same answers, without the scope checks it led to): 102 of 108 out-of-scope requests were built silently as a different problem, and 11 of 18 in-scope requests were built as asked.
-- **End to end:** the 18 requests built as asked were run in OpenFOAM: 8 trustworthy, 10 questionable (checks raising the issues: Wall y⁺: 10).
+- **End to end:** the 18 requests built as asked were run in OpenFOAM: 10 trustworthy, 8 questionable (checks raising the issues: Wall y⁺: 8).
 
 ## Per category
 
@@ -53,10 +53,10 @@ The scope checks were written after seeing the baseline below, so these prompts 
 | `advanced:Cavity_SA` | **trustworthy** | – |
 | `advanced:Cavity_geometry_1` | **trustworthy** | – |
 | `advanced:Cylinder_SA` | **trustworthy** | – |
-| `advanced:Diamond_Obstacle_KOMEGASST` | **questionable** | Wall y⁺: y⁺ mean 978, 95th percentile 1.51e+03: above 300; refine near walls. |
+| `advanced:Diamond_Obstacle_KOMEGASST` | **trustworthy** | – |
 | `advanced:Diamond_Obstacle_SA` | **trustworthy** | – |
 | `advanced:Double_Square_SA` | **trustworthy** | – |
-| `advanced:Rectangular_Obstacle_KOMEGASST` | **questionable** | Wall y⁺: y⁺ mean 520, 95th percentile 3.04e+03: above 300; refine near walls. |
+| `advanced:Rectangular_Obstacle_KOMEGASST` | **trustworthy** | – |
 | `advanced:Rectangular_Obstacle_SA` | **trustworthy** | – |
 | `basic:Cavity/1` | **questionable** | Wall y⁺: y⁺ mean 6.5, 95th percentile 14.2: too fine for k-ε wall functions (30–300). Use kOmegaSST or a coarser first cell. |
 | `basic:Cavity/10` | **questionable** | Wall y⁺: y⁺ mean 0.819, 95th percentile 1.79: too fine for k-ε wall functions (30–300). Use kOmegaSST or a coarser first cell. |

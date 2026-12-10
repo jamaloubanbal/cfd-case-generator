@@ -600,7 +600,8 @@ requests (supersonic shocks, combustion, shallow water, non-Newtonian fluids, 3-
 tutorial meshes) were built silently as a different problem. The scope checks it led to now
 flag all of them, with no false alarm on the 38 in-scope descriptions of the other
 evaluations; the 18 in-scope requests are all built as asked, and run end to end in OpenFOAM
-(8 trustworthy, 10 questionable on wall y⁺). Full results:
+(10 trustworthy; 8 questionable, all k-ε lid-driven cavities at Re ≈ 200 whose wall y⁺ is
+too low for the k-ε model the request names). Full results:
 [foambench_results.md](evaluation/foambench_results.md).
 
 ```bash

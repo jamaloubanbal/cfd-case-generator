@@ -1813,7 +1813,7 @@
    "issues": [
     "Wall y\u207a: y\u207a mean 0.629, 95th percentile 1.46: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
    ],
-   "seconds": 2
+   "seconds": 1
   },
   "basic:Cavity/2": {
    "outcome": "questionable",
@@ -1848,17 +1848,17 @@
    "issues": [],
    "seconds": 1
   },
-  "advanced:Cavity_SA": {
-   "outcome": "trustworthy",
-   "issues": [],
-   "seconds": 1
-  },
   "basic:Cavity/10": {
    "outcome": "questionable",
    "issues": [
     "Wall y\u207a: y\u207a mean 0.819, 95th percentile 1.79: too fine for k-\u03b5 wall functions (30\u2013300). Use kOmegaSST or a coarser first cell."
    ],
    "seconds": 2
+  },
+  "advanced:Cavity_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 1
   },
   "advanced:Cavity_geometry_1": {
    "outcome": "trustworthy",
@@ -1868,36 +1868,32 @@
   "advanced:Double_Square_SA": {
    "outcome": "trustworthy",
    "issues": [],
-   "seconds": 9
-  },
-  "advanced:Rectangular_Obstacle_SA": {
-   "outcome": "trustworthy",
-   "issues": [],
-   "seconds": 36
-  },
-  "advanced:Rectangular_Obstacle_KOMEGASST": {
-   "outcome": "questionable",
-   "issues": [
-    "Wall y\u207a: y\u207a mean 520, 95th percentile 3.04e+03: above 300; refine near walls."
-   ],
-   "seconds": 37
-  },
-  "advanced:Diamond_Obstacle_SA": {
-   "outcome": "trustworthy",
-   "issues": [],
-   "seconds": 80
+   "seconds": 994
   },
   "advanced:Diamond_Obstacle_KOMEGASST": {
-   "outcome": "questionable",
-   "issues": [
-    "Wall y\u207a: y\u207a mean 978, 95th percentile 1.51e+03: above 300; refine near walls."
-   ],
-   "seconds": 85
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 3917
   },
   "advanced:Cylinder_SA": {
    "outcome": "trustworthy",
    "issues": [],
-   "seconds": 1144
+   "seconds": 1334
+  },
+  "advanced:Diamond_Obstacle_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 6013
+  },
+  "advanced:Rectangular_Obstacle_SA": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 31
+  },
+  "advanced:Rectangular_Obstacle_KOMEGASST": {
+   "outcome": "trustworthy",
+   "issues": [],
+   "seconds": 12626
   }
  }
 }
