@@ -13,9 +13,10 @@ reference data and repaired automatically when they fail**.
 or two on the shared server, larger ones are better run locally).
 
 <p align="center">
-  <img src="docs/gallery/cylinder_vortex_shedding.gif" alt="Von Kármán vortex street behind a cylinder, generated and run by this project" width="760"><br>
-  <em>"Laminar flow of water past a 2 cm circular cylinder at 7.5 mm/s (Re = 150). I want to see
-  the von Kármán vortex street…" → pimpleFoam case with an O-grid mesh, run with <code>./Allrun</code></em>
+  <img src="docs/screenshots/demo.gif" alt="Web app demo: a description of water flowing past a diamond and a cylinder is analysed, generated, run live in OpenFOAM and reviewed as trustworthy" width="900"><br>
+  <em>"Water at 1 cm/s in a 2 m long channel flows past a 10 cm diamond and a 5 cm cylinder… Re = 20"
+  → analysis and physics checks → gmsh mesh and OpenFOAM run, watched live → automatic review:
+  <b>trustworthy</b> (real time ≈ 80 s, sped up)</em>
 </p>
 
 ## Results at a glance
@@ -81,6 +82,12 @@ or two on the shared server, larger ones are better run locally).
 
 Each image comes from a case generated from the quoted description, run in OpenFOAM and drawn
 cell by cell from the results ([inputs](examples), [script](scripts/make_gallery.py)).
+
+<p align="center">
+  <img src="docs/gallery/cylinder_vortex_shedding.gif" alt="Von Kármán vortex street behind a cylinder, generated and run by this project" width="760"><br>
+  <em>"Laminar flow of water past a 2 cm circular cylinder at 7.5 mm/s (Re = 150). I want to see
+  the von Kármán vortex street…" → pimpleFoam case with an O-grid mesh, run with <code>./Allrun</code></em>
+</p>
 
 | | |
 |:-:|:-:|
