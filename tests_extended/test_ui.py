@@ -40,12 +40,15 @@ def test_app_renders_without_analysis():
 
 
 def test_full_flow_analyse_generate(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for env in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"):
+        monkeypatch.delenv(env, raising=False)
     raw = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
     raw["fluid"]["nu"] = 15.0           # wrong units → must be auto-corrected
 
     with patch("app.ui.problem_input.analyze_cfd_problem", return_value=raw) as mock_llm:
         at = _app().run()
+        # Gemini is preselected when no key is set; this flow uses Claude
+        at.sidebar.selectbox(key="provider_choice").set_value("claude").run()
         at.sidebar.text_input[0].input("sk-ant-test").run()
         at.text_area(key="user_description").input("Air in a 2-D channel at 1 m/s").run()
         next(b for b in at.button if b.key == "btn_analyse").click().run()
