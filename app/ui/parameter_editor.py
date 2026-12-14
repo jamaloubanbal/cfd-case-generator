@@ -30,6 +30,16 @@ _OVERRIDE_KEYS = {
 }
 
 
+def _number(where, label: str, lo, hi, *, value, **kw):
+    """number_input whose range always contains *value*.
+
+    Defaults come from the LLM or the mesh sizer and can fall outside the usual
+    range (e.g. nx = 4000 for a long rod-bundle channel); Streamlit raises in
+    that case, so widen the bounds instead of crashing or silently clamping."""
+    return where.number_input(label, min_value=min(lo, value), max_value=max(hi, value),
+                              value=value, **kw)
+
+
 def render_parameter_editor(analysis: dict) -> dict:
     """Render the editor and return a *working* analysis with overrides applied."""
     st.divider()
@@ -46,7 +56,7 @@ def render_parameter_editor(analysis: dict) -> dict:
         with c1:
             speed = float(defs["inlet_speed"] or 0.0)
             if speed > 0:
-                st.number_input("Inlet speed (m/s)", min_value=1e-4, max_value=1e4,
+                _number(st, "Inlet speed (m/s)", 1e-4, 1e4,
                                 value=min(max(speed, 1e-4), 1e4), format="%.4g", key="pe_inlet_speed",
                                 help="Magnitude of the inlet velocity vector (direction is kept).")
             else:                    # dam break, natural convection, closed cavity: nothing to edit
@@ -54,7 +64,7 @@ def render_parameter_editor(analysis: dict) -> dict:
                 st.caption("**Inlet speed:** none. This case has no inflow; the flow is driven "
                            "by gravity, buoyancy or a moving wall.")
         with c2:
-            st.number_input("Kinematic viscosity ν (m²/s)", min_value=1e-8, max_value=1e-2,
+            _number(st, "Kinematic viscosity ν (m²/s)", 1e-8, 1e-2,
                             value=float(defs["nu"]), format="%.3e", key="pe_nu",
                             help="Air ≈ 1.5 × 10⁻⁵  ·  Water ≈ 1 × 10⁻⁶")
         with c3:
@@ -69,7 +79,7 @@ def render_parameter_editor(analysis: dict) -> dict:
 
         if solver != "interFoam":
             r1, _ = st.columns([1, 2])
-            r1.number_input("Wall roughness k_s (mm), 0 = smooth", min_value=0.0, max_value=100.0,
+            _number(r1, "Wall roughness k_s (mm), 0 = smooth", 0.0, 100.0,
                             value=float(analysis.get("wall_roughness") or 0.0) * 1e3, step=0.01,
                             format="%.3g", key="pe_roughness_mm",
                             help="Equivalent sand-grain height (commercial steel ≈ 0.045 mm, cast iron ≈ "
@@ -87,7 +97,7 @@ def render_parameter_editor(analysis: dict) -> dict:
         st.markdown("**Parallel**")
         p1, p2 = st.columns([1, 3])
         with p1:
-            st.number_input("CPU cores", min_value=1, max_value=256, step=1,
+            _number(st, "CPU cores", 1, 256, step=1,
                             value=int(defs.get("n_cores", 1)), key="pe_n_cores",
                             help="1 = serial. >1 = MPI run: decomposePar → mpirun → reconstructPar.")
         with p2:
@@ -116,16 +126,16 @@ def _mesh_inputs(defs: dict) -> None:
     if defs["single_block"]:
         m1, m2, m3, m4 = st.columns(4)
         with m1:
-            st.number_input("nx (streamwise cells)", min_value=10, max_value=2000, step=10,
+            _number(st, "nx (streamwise cells)", 10, 2000, step=10,
                             value=int(defs["nx"]), key="pe_nx")
         with m2:
-            st.number_input("ny (wall-normal cells)", min_value=5, max_value=1000, step=5,
+            _number(st, "ny (wall-normal cells)", 5, 1000, step=5,
                             value=int(defs["ny"]), key="pe_ny")
         with m3:
-            st.number_input("Domain length x (m)", min_value=1e-3, max_value=1e4,
+            _number(st, "Domain length x (m)", 1e-3, 1e4,
                             value=float(defs["domain_x"]), format="%.4g", key="pe_domain_x")
         with m4:
-            st.number_input("Domain height y (m)", min_value=1e-3, max_value=1e4,
+            _number(st, "Domain height y (m)", 1e-3, 1e4,
                             value=float(defs["domain_y"]), format="%.4g", key="pe_domain_y")
     else:
         st.caption(
@@ -144,30 +154,30 @@ def _snappy_inputs(defs: dict) -> None:
                "snappyHexMesh then refines it towards the surface.")
     s1, s2, s3, s4 = st.columns(4)
     with s1:
-        st.number_input("Min refine level", min_value=0, max_value=6, step=1,
+        _number(st, "Min refine level", 0, 6, step=1,
                         value=int(defs["snappy_refine_min"]), key="pe_snappy_refine_min")
     with s2:
-        st.number_input("Max refine level", min_value=1, max_value=8, step=1,
+        _number(st, "Max refine level", 1, 8, step=1,
                         value=int(defs["snappy_refine_max"]), key="pe_snappy_refine_max",
                         help="Each level halves the cell size.")
     with s3:
-        st.number_input("Feature edge level", min_value=1, max_value=8, step=1,
+        _number(st, "Feature edge level", 1, 8, step=1,
                         value=int(defs["snappy_feature_level"]), key="pe_snappy_feature_level")
     with s4:
-        st.number_input("Prism layers", min_value=0, max_value=10, step=1,
+        _number(st, "Prism layers", 0, 10, step=1,
                         value=int(defs["snappy_n_layers"]), key="pe_snappy_n_layers",
                         help="0 disables boundary-layer cells.")
     s5, s6, s7, s8 = st.columns(4)
     with s5:
-        st.number_input("Max cells (×10⁶)", min_value=0.1, max_value=50.0, step=0.5,
+        _number(st, "Max cells (×10⁶)", 0.1, 50.0, step=0.5,
                         value=float(defs["snappy_max_cells"]) / 1e6, format="%.2g",
                         key="pe_snappy_max_cells_m")
     with s6:
-        st.number_input("Upstream (×L)", min_value=0.5, max_value=20.0, step=0.5,
+        _number(st, "Upstream (×L)", 0.5, 20.0, step=0.5,
                         value=float(defs["snappy_upstream"]), format="%.1f", key="pe_snappy_upstream")
     with s7:
-        st.number_input("Downstream (×L)", min_value=0.5, max_value=30.0, step=0.5,
+        _number(st, "Downstream (×L)", 0.5, 30.0, step=0.5,
                         value=float(defs["snappy_downstream"]), format="%.1f", key="pe_snappy_downstream")
     with s8:
-        st.number_input("Side / top (×L)", min_value=0.5, max_value=20.0, step=0.5,
+        _number(st, "Side / top (×L)", 0.5, 20.0, step=0.5,
                         value=float(defs["snappy_side"]), format="%.1f", key="pe_snappy_side")
