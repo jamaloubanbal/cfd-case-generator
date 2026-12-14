@@ -6,11 +6,16 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from app.agent import RUN_TIMEOUT
 from app.live_run import CONVERGED, Segment, Snapshot, assess
 
 _STATE = {"waiting": ("⏳", "Starting"), "converged": ("🟢", "Converged"), "converging": ("🟢", "Converging"),
           "bounded": ("🟢", "Stable"), "stalled": ("🟡", "Stalled"), "diverging": ("🔴", "Diverging")}
 _MAX_POINTS = 1500                       # per field: keeps long transient charts light
+
+_TIMEOUT_TEXT = ("Time limit reached: the run was stopped before the end (the limit is set by "
+                 "CFD_RUN_TIMEOUT, {} min here). To finish it, use a coarser mesh in **Adjust "
+                 "Parameters**, or download the case and run it on your own machine.")
 
 
 def _fmt_duration(s: float) -> str:
@@ -187,6 +192,7 @@ def render_job(job_key: str = "run_job") -> None:
               "failed": (st.error, "🚨", "The run failed and the agent could not repair it. See the "
                                         "agent's messages below and the **Results** tab."),
               "stopped": (st.warning, "⏹️", "Run stopped."),
+              "timeout": (st.warning, "⏱️", _TIMEOUT_TEXT.format(RUN_TIMEOUT // 60) + " The partial results are in the **Results** tab."),
               "error": (st.error, "🚨", f"The run could not start: {snap.error}")}[snap.status]
     banner[0](banner[2], icon=banner[1])
     render_convergence(snap, flow=_flow(job, live=False))

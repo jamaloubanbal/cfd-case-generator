@@ -9,10 +9,10 @@ from pathlib import Path
 
 import streamlit as st
 
-from app.agent import shorten_run
+from app.agent import RUN_TIMEOUT, shorten_run
 from app import live_run
 from app.live_run import RunJob
-from app.ui.live_monitor import render_job
+from app.ui.live_monitor import _TIMEOUT_TEXT, render_job
 from app.utils import zip_directory
 
 JOB = "run_job"
@@ -184,6 +184,8 @@ def _openfoam_results(job: RunJob) -> None:
                    icon="✅")
     elif job.status == "stopped":
         st.warning("The run was stopped before the end: the results below are partial.", icon="⏹️")
+    elif job.status == "timeout":
+        st.warning(_TIMEOUT_TEXT.format(RUN_TIMEOUT // 60) + " The results below are partial.", icon="⏱️")
     else:
         st.error(f"Not repaired after {n} attempt(s). See the agent report below.", icon="🚨")
 
@@ -191,8 +193,8 @@ def _openfoam_results(job: RunJob) -> None:
     if n and report.exists():
         with st.expander("Agent report (diagnoses and diffs)", expanded=job.status != "success"):
             st.markdown(report.read_text())
-    if job.status in ("success", "stopped"):
-        _show_review(case_dir, job.quick or job.status == "stopped")
+    if job.status in ("success", "stopped", "timeout"):
+        _show_review(case_dir, job.quick or job.status != "success")
         _show_field(case_dir)
     st.download_button("Download the case as run (zip)", data=zip_directory(case_dir),
                        file_name=f"{case_dir.name}_run.zip", mime="application/zip", key="btn_download_run")

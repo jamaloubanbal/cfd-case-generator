@@ -151,7 +151,8 @@ class RunJob:
         finally:
             self._frames_done.set()
             watcher.join(timeout=30)
-        self.status = "stopped" if self._stop else ("success" if self.result.success else "failed")
+        self.status = ("stopped" if self._stop else "success" if self.result.success
+                       else "timeout" if self.result.timed_out else "failed")
 
     def _run_saturne(self) -> None:
         from app import saturne

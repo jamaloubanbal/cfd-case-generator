@@ -400,6 +400,7 @@ class Attempt:
 class RepairResult:
     success: bool
     attempts: list[Attempt]
+    timed_out: bool = False            # stopped by CFD_RUN_TIMEOUT, not a failure
 
 
 def repair(case_dir: str | Path, *, backend: str | None = None, model: str | None = None,
@@ -426,7 +427,7 @@ def repair(case_dir: str | Path, *, backend: str | None = None, model: str | Non
             log(f"⏱ {d.application}: {d.message}")
             if on_attempt:
                 on_attempt(d, None)
-            result = RepairResult(False, attempts)
+            result = RepairResult(False, attempts, timed_out=True)
             break
         if d.ok:
             if on_attempt:
