@@ -93,8 +93,34 @@ def run(case_dir: Path, timeout: int | None = None, on_process=None) -> int:
     try:
         return proc.wait(timeout=timeout or RUN_TIMEOUT)
     except subprocess.TimeoutExpired:
-        stop_process(proc)
+        _write_now_and_stop(case_dir, proc)
         return TIMED_OUT
+
+
+WRITE_NOW_GRACE = 60          # s left to the solver to save its current state after a timeout
+
+
+def _write_now_and_stop(case_dir: Path, proc: subprocess.Popen, grace: int = WRITE_NOW_GRACE) -> None:
+    """Ask the solver to save its current fields, then stop the run.
+
+    The templates set runTimeModifiable, so the solver rereads controlDict: with
+    stopAt writeNow it writes the current iteration and exits. Without this, a run
+    stopped before its first writeInterval leaves no result to review or plot.
+    controlDict is restored afterwards, so the downloaded case runs normally."""
+    control = Path(case_dir) / "system" / "controlDict"
+    original = control.read_text() if control.exists() else None
+    try:
+        if original is not None and re.search(r"^\s*stopAt\s+\w+\s*;", original, re.M):
+            control.write_text(re.sub(r"^(\s*stopAt\s+)\w+(\s*;)", r"\1writeNow\2", original,
+                                      count=1, flags=re.M))
+            try:
+                proc.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                pass
+    finally:
+        stop_process(proc)
+        if original is not None:
+            control.write_text(original)
 
 
 def stop_process(proc: subprocess.Popen) -> None:
