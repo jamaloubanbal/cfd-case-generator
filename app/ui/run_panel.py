@@ -194,8 +194,9 @@ def _openfoam_results(job: RunJob) -> None:
         with st.expander("Agent report (diagnoses and diffs)", expanded=job.status != "success"):
             st.markdown(report.read_text())
     if job.status in ("success", "stopped", "timeout"):
-        _show_review(case_dir, job.quick or job.status != "success")
-        _show_field(case_dir)
+        with st.spinner("Reading the results (a few seconds on large meshes)…"):
+            _show_review(case_dir, job.quick or job.status != "success")
+            _show_field(case_dir)
     st.download_button("Download the case as run (zip)", data=zip_directory(case_dir),
                        file_name=f"{case_dir.name}_run.zip", mime="application/zip", key="btn_download_run")
 
