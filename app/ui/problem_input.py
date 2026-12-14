@@ -135,6 +135,14 @@ def _run_analysis(description: str) -> None:
     st.session_state["zip_bytes"] = None
     st.session_state.pop("case_explanation", None)
     st.session_state.pop("run_anyway", None)
-    # Reset parameter-editor widgets so they pick up the new analysis
+    # Reset parameter-editor widgets so they pick up the new analysis: drop the old
+    # values and give the widgets new keys (the browser would resend the old ones)
     for k in [k for k in st.session_state if k.startswith("pe_")]:
         del st.session_state[k]
+    st.session_state["editor_generation"] = st.session_state.get("editor_generation", 0) + 1
+    # The previous run's results belong to the previous case
+    job = st.session_state.get("run_job")
+    if job is not None and not job.running:
+        for k in ("run_job", "run_review"):
+            st.session_state.pop(k, None)
+        st.query_params.pop("run", None)

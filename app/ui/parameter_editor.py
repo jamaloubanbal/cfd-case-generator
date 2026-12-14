@@ -30,6 +30,17 @@ _OVERRIDE_KEYS = {
 }
 
 
+def _k(name: str) -> str:
+    """Widget key for the current analysis.
+
+    Deleting the widget values from session_state on a new analysis is not enough:
+    the browser keeps the old widget values and sends them back on the next rerun,
+    so a previous case's speed, viscosity or turbulence model leaked into the new
+    one. A new suffix per analysis makes them brand-new widgets."""
+    gen = st.session_state.get("editor_generation", 0)
+    return name if gen == 0 else f"{name}_{gen}"
+
+
 def _number(where, label: str, lo, hi, *, value, **kw):
     """number_input whose range always contains *value*.
 
@@ -57,21 +68,21 @@ def render_parameter_editor(analysis: dict) -> dict:
             speed = float(defs["inlet_speed"] or 0.0)
             if speed > 0:
                 _number(st, "Inlet speed (m/s)", 1e-4, 1e4,
-                                value=min(max(speed, 1e-4), 1e4), format="%.4g", key="pe_inlet_speed",
+                                value=min(max(speed, 1e-4), 1e4), format="%.4g", key=_k("pe_inlet_speed"),
                                 help="Magnitude of the inlet velocity vector (direction is kept).")
             else:                    # dam break, natural convection, closed cavity: nothing to edit
-                st.session_state.pop("pe_inlet_speed", None)
+                st.session_state.pop(_k("pe_inlet_speed"), None)
                 st.caption("**Inlet speed:** none. This case has no inflow; the flow is driven "
                            "by gravity, buoyancy or a moving wall.")
         with c2:
             _number(st, "Kinematic viscosity ν (m²/s)", 1e-8, 1e-2,
-                            value=float(defs["nu"]), format="%.3e", key="pe_nu",
+                            value=float(defs["nu"]), format="%.3e", key=_k("pe_nu"),
                             help="Air ≈ 1.5 × 10⁻⁵  ·  Water ≈ 1 × 10⁻⁶")
         with c3:
             if solver != "interFoam":
                 turb = defs["turb_model"] if defs["turb_model"] in _TURB else "kEpsilon"
                 st.selectbox("Turbulence model", options=_TURB, index=_TURB.index(turb),
-                             key="pe_turb_model",
+                             key=_k("pe_turb_model"),
                              help="laminar: low Re, no turbulence model · kEpsilon: internal flows · kOmegaSST: separation / external aero · "
                                   "SpalartAllmaras: attached external aero")
             else:
@@ -81,7 +92,7 @@ def render_parameter_editor(analysis: dict) -> dict:
             r1, _ = st.columns([1, 2])
             _number(r1, "Wall roughness k_s (mm), 0 = smooth", 0.0, 100.0,
                             value=float(analysis.get("wall_roughness") or 0.0) * 1e3, step=0.01,
-                            format="%.3g", key="pe_roughness_mm",
+                            format="%.3g", key=_k("pe_roughness_mm"),
                             help="Equivalent sand-grain height (commercial steel ≈ 0.045 mm, cast iron ≈ "
                                  "0.26 mm, concrete ≈ 1 mm). Turbulent flow only: laminar friction "
                                  "does not depend on it.")
@@ -98,22 +109,22 @@ def render_parameter_editor(analysis: dict) -> dict:
         p1, p2 = st.columns([1, 3])
         with p1:
             _number(st, "CPU cores", 1, 256, step=1,
-                            value=int(defs.get("n_cores", 1)), key="pe_n_cores",
+                            value=int(defs.get("n_cores", 1)), key=_k("pe_n_cores"),
                             help="1 = serial. >1 = MPI run: decomposePar → mpirun → reconstructPar.")
         with p2:
-            n = int(st.session_state.get("pe_n_cores", 1))
+            n = int(st.session_state.get(_k("pe_n_cores"), 1))
             if n > 1:
                 st.info(f"Allrun will run: `decomposePar` → `mpirun -np {n} {solver} -parallel` "
                         "→ `reconstructPar`", icon="⚙️")
             else:
                 st.caption("Serial: `blockMesh` → solver")
 
-    overrides = {out: st.session_state[key] for key, out in _OVERRIDE_KEYS.items()
-                 if key in st.session_state}
-    if "pe_roughness_mm" in st.session_state:
-        overrides["wall_roughness"] = st.session_state["pe_roughness_mm"] * 1e-3 or None
-    if "pe_snappy_max_cells_m" in st.session_state:
-        overrides["snappy_max_cells"] = int(st.session_state["pe_snappy_max_cells_m"] * 1e6)
+    overrides = {out: st.session_state[_k(key)] for key, out in _OVERRIDE_KEYS.items()
+                 if _k(key) in st.session_state}
+    if _k("pe_roughness_mm") in st.session_state:
+        overrides["wall_roughness"] = st.session_state[_k("pe_roughness_mm")] * 1e-3 or None
+    if _k("pe_snappy_max_cells_m") in st.session_state:
+        overrides["snappy_max_cells"] = int(st.session_state[_k("pe_snappy_max_cells_m")] * 1e6)
     # nx/ny/domain only apply to single-block meshes; drop stale values otherwise
     if not defs["single_block"]:
         for k in ("nx", "ny", "domain_x", "domain_y"):
@@ -127,16 +138,16 @@ def _mesh_inputs(defs: dict) -> None:
         m1, m2, m3, m4 = st.columns(4)
         with m1:
             _number(st, "nx (streamwise cells)", 10, 2000, step=10,
-                            value=int(defs["nx"]), key="pe_nx")
+                            value=int(defs["nx"]), key=_k("pe_nx"))
         with m2:
             _number(st, "ny (wall-normal cells)", 5, 1000, step=5,
-                            value=int(defs["ny"]), key="pe_ny")
+                            value=int(defs["ny"]), key=_k("pe_ny"))
         with m3:
             _number(st, "Domain length x (m)", 1e-3, 1e4,
-                            value=float(defs["domain_x"]), format="%.4g", key="pe_domain_x")
+                            value=float(defs["domain_x"]), format="%.4g", key=_k("pe_domain_x"))
         with m4:
             _number(st, "Domain height y (m)", 1e-3, 1e4,
-                            value=float(defs["domain_y"]), format="%.4g", key="pe_domain_y")
+                            value=float(defs["domain_y"]), format="%.4g", key=_k("pe_domain_y"))
     else:
         st.caption(
             f"This geometry is a multi-block mesh sized from its geometry parameters "
@@ -144,7 +155,7 @@ def _mesh_inputs(defs: dict) -> None:
             "to scale the cell count of every block."
         )
         st.slider("Mesh refinement factor", min_value=MIN_REFINEMENT, max_value=MAX_REFINEMENT,
-                  value=float(defs.get("mesh_refinement", 1.0)), step=0.25, key="pe_mesh_refinement",
+                  value=float(defs.get("mesh_refinement", 1.0)), step=0.25, key=_k("pe_mesh_refinement"),
                   help="2 = twice as many cells in each direction (≈4× in 2-D).")
 
 
@@ -155,29 +166,29 @@ def _snappy_inputs(defs: dict) -> None:
     s1, s2, s3, s4 = st.columns(4)
     with s1:
         _number(st, "Min refine level", 0, 6, step=1,
-                        value=int(defs["snappy_refine_min"]), key="pe_snappy_refine_min")
+                        value=int(defs["snappy_refine_min"]), key=_k("pe_snappy_refine_min"))
     with s2:
         _number(st, "Max refine level", 1, 8, step=1,
-                        value=int(defs["snappy_refine_max"]), key="pe_snappy_refine_max",
+                        value=int(defs["snappy_refine_max"]), key=_k("pe_snappy_refine_max"),
                         help="Each level halves the cell size.")
     with s3:
         _number(st, "Feature edge level", 1, 8, step=1,
-                        value=int(defs["snappy_feature_level"]), key="pe_snappy_feature_level")
+                        value=int(defs["snappy_feature_level"]), key=_k("pe_snappy_feature_level"))
     with s4:
         _number(st, "Prism layers", 0, 10, step=1,
-                        value=int(defs["snappy_n_layers"]), key="pe_snappy_n_layers",
+                        value=int(defs["snappy_n_layers"]), key=_k("pe_snappy_n_layers"),
                         help="0 disables boundary-layer cells.")
     s5, s6, s7, s8 = st.columns(4)
     with s5:
         _number(st, "Max cells (×10⁶)", 0.1, 50.0, step=0.5,
                         value=float(defs["snappy_max_cells"]) / 1e6, format="%.2g",
-                        key="pe_snappy_max_cells_m")
+                        key=_k("pe_snappy_max_cells_m"))
     with s6:
         _number(st, "Upstream (×L)", 0.5, 20.0, step=0.5,
-                        value=float(defs["snappy_upstream"]), format="%.1f", key="pe_snappy_upstream")
+                        value=float(defs["snappy_upstream"]), format="%.1f", key=_k("pe_snappy_upstream"))
     with s7:
         _number(st, "Downstream (×L)", 0.5, 30.0, step=0.5,
-                        value=float(defs["snappy_downstream"]), format="%.1f", key="pe_snappy_downstream")
+                        value=float(defs["snappy_downstream"]), format="%.1f", key=_k("pe_snappy_downstream"))
     with s8:
         _number(st, "Side / top (×L)", 0.5, 20.0, step=0.5,
-                        value=float(defs["snappy_side"]), format="%.1f", key="pe_snappy_side")
+                        value=float(defs["snappy_side"]), format="%.1f", key=_k("pe_snappy_side"))
