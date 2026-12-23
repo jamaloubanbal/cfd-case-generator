@@ -101,9 +101,9 @@ Air viscosity follows Sutherland's law"</sub></p>
 
 <p align="center"><img src="docs/gallery/obstacles_diamond_cylinder.gif" alt="Vortex streets behind a diamond and a cylinder in a channel" width="760"><br>
 <b>Obstacles described in words</b>, pimpleFoam (laminar), geometry meshed with gmsh<br>
-<sub>"Water at 5 mm/s in a 50 cm long, 16 cm high channel flows past a diamond-shaped obstacle (a 2 cm
-square turned 45 degrees) and, further downstream and lower, a 2 cm cylinder… Re = 100"; the
-diamond's vortex street hits the cylinder, which sheds its own</sub></p>
+<sub>"Water at 5 mm/s in a 50 cm long, 16 cm high channel flows past a diamond-shaped obstacle (a
+square turned 45 degrees, 2 cm across from corner to corner) and, further downstream and lower,
+a 2 cm cylinder… Re = 100"; the diamond's vortex street hits the cylinder, which sheds its own</sub></p>
 
 <p align="center"><img src="docs/validation/cylinder_re100.png" alt="Vortex shedding frequency compared with Williamson (1996)" width="900"><br>
 <sub>Validation: vortex-shedding frequency of a generated cylinder case vs. Williamson's experimental correlation (+1.4 %)</sub></p>
@@ -123,8 +123,9 @@ and continuity error, and the flow field, all updated live as the solver writes<
 <details>
 <summary><b>More screenshots</b>: setup and analysis, result review, code_saturne</summary>
 <p align="center">
-  <img src="docs/screenshots/ui_setup_description.png" alt="Setup tab: plain-English problem description and the AI model status" width="900"><br>
-  <sub>Setup: the description, the chosen CFD code and AI model</sub><br><br>
+  <img src="docs/screenshots/ui_setup_description.png" alt="Setup tab: plain-English problem description, the AI model status and the geometry drawn to scale" width="900"><br>
+  <sub>Setup: the description, the chosen CFD code and AI model, and the geometry of the case
+  drawn to scale</sub><br><br>
   <img src="docs/screenshots/ui_setup_analysis.png" alt="The AI's analysis with automatic corrections and assumptions" width="900"><br>
   <sub>The analysis: the description asked for a steady run, but Re = 200 sheds vortices, so the
   checks switch to the transient pimpleFoam and say why</sub><br><br>

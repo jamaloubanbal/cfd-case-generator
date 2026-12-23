@@ -31,6 +31,7 @@ GEOMETRY_PARAM_KEYS: tuple[str, ...] = (
     "pipe_radius", "pipe_length",
     "chord", "thickness", "r_far", "wake_length",
     "source_radius",
+    "x_water", "y_water",
 )
 
 _NUM = {"type": "number"}

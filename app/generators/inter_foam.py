@@ -74,13 +74,13 @@ class InterFoamGenerator(BaseCaseGenerator):
         nz = 1
         domain_x, domain_y, nx, ny = self._mesh_overrides(ctx, analysis, domain_x, domain_y, nx, ny)
 
-        # Initial water column (can be overridden via geometry_params);
-        # clamped so it always lies inside the basin.
+        # Initial water column (geometry_params), clamped so it always lies inside the basin
+        # with air above it.
         geo_params = analysis.get("geometry_params") or {}
         x_water = float(geo_params.get("x_water") or domain_x * 0.3)
         y_water = float(geo_params.get("y_water") or domain_y * 0.5)
-        x_water = round(min(max(x_water, 0.05 * domain_x), 0.9 * domain_x), 4)
-        y_water = round(min(max(y_water, 0.05 * domain_y), 0.9 * domain_y), 4)
+        x_water = round(min(x_water, domain_x), 6)
+        y_water = round(min(y_water, 0.9 * domain_y), 6)
 
         # Time-stepping: gravity wave speed ~ sqrt(g*h)
         g = 9.81

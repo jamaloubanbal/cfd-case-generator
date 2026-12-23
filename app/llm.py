@@ -85,9 +85,12 @@ Field meanings:
     flat_plate: channel_length = plate length, channel_height = height of the domain above it.
     source_radius: plume source radius; channel_length/channel_height: the plume domain's
     radius (axis to open side) and height.
+    dambreak: channel_length/channel_height = the tank; x_water/y_water = width and height of
+    the water column at the start. Never put the water's size in the tank's.
 - shapes: only for geometry "shapes_2d", else null. A 2-D channel from x = 0 (inlet) to
   length (outlet), y = 0 to height (walls), with obstacles inside it: "rectangle" (center,
-  width, height, angle_deg; a diamond is a square at 45 degrees), "circle" (center, radius)
+  width, height, angle_deg; a diamond is a square at 45
+  degrees whose side is its size across, corner to corner, divided by 1.414), "circle" (center, radius)
   or "polygon" (vertices, in order). Unused obstacle fields are null. Obstacles must not
   touch each other or the channel walls. Name the patches inlet, outlet, walls, obstacles.
 

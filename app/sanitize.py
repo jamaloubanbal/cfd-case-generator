@@ -907,9 +907,9 @@ def _first_inlet_speed(bcs: list) -> float:
 def _sanitize_geometry_params(raw: Any, geometry: str | None, char_len: float,
                               notes: list[str]) -> dict:
     gp: dict = dict(raw) if isinstance(raw, dict) else {}
-    # Keys the generators read beyond the schema (STL / dambreak / snappy tuning)
+    # Keys the generators read beyond the schema (STL / snappy tuning)
     for key in list(gp):
-        if key in GEOMETRY_PARAM_KEYS or key in ("xo1", "x_water", "y_water"):
+        if key in GEOMETRY_PARAM_KEYS or key == "xo1":
             f = _to_float(gp[key])
             if gp[key] is not None and (f is None or f <= 0):
                 notes.append(f"Ignored invalid geometry parameter {key}={gp[key]!r}.")
@@ -945,4 +945,35 @@ def _sanitize_geometry_params(raw: Any, geometry: str | None, char_len: float,
         L = gp.get("pipe_length")
         if L:
             fix("pipe_radius", 0.5 * L, f"is larger than half the {L:g} m pipe length")
+    elif geometry == "dambreak":
+        _water_column(gp, notes)
     return gp
+
+
+def _water_column(gp: dict, notes: list[str]) -> None:
+    """Complete the tank and the water column in it, and say what was assumed.  (The column's size used to be
+    dropped without a word: every case started with 30 % of the tank's length and half its height.)"""
+    L, H, w, h = (gp.get(k) for k in ("channel_length", "channel_height", "x_water", "y_water"))
+    if not (L or H or w or h):
+        notes.append("No tank or water size given — the water column takes 30 % of the tank's length and half its height.")
+        return
+    if not L:
+        L = 4 * w if w else 2 * (H or 2 * h)
+        notes.append(f"No tank length given — using {L:g} m.")
+    if not H:
+        H = 2 * h if h else L / 2
+        notes.append(f"No tank height given — using {H:g} m.")
+    if h and h > 0.9 * H:
+        notes.append(f"The {h:g} m high water column leaves no air above it in a {H:g} m high tank — "
+                     f"using a {1.25 * h:g} m high tank.")
+        H = 1.25 * h
+    if w and w > L:
+        notes.append(f"The water column ({w:g} m) is wider than the {L:g} m long tank — it fills the tank's length.")
+        w = L
+    if not w:
+        w = round(0.3 * L, 6)
+        notes.append(f"No width given for the water column — using {w:g} m (30 % of the tank's length).")
+    if not h:
+        h = round(0.5 * H, 6)
+        notes.append(f"No height given for the water column — using {h:g} m (half the tank's height).")
+    gp.update(channel_length=L, channel_height=H, x_water=w, y_water=h)

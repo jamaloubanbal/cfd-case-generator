@@ -180,3 +180,29 @@ def test_model_reynolds_replaced_by_flow_value_without_description():
     clean, notes = sanitize_analysis(_with(SIMPLE_FOAM_ANALYSIS, Re=100.0))   # U·L/ν = 66 667
     assert clean["Re"] == pytest.approx(1.0 / 1.5e-5)
     assert any("U·L/ν" in n for n in notes)
+
+
+def _dam(**params):
+    from tests.fixtures import INTER_FOAM_ANALYSIS
+    a = copy.deepcopy(INTER_FOAM_ANALYSIS)
+    a["geometry_params"] = params
+    clean, notes = sanitize_analysis(a, "A column of water collapses in a tank.")
+    from app.generators import InterFoamGenerator
+    ctx = InterFoamGenerator()._build_context(clean)
+    return tuple(ctx[k] for k in ("domain_x", "domain_y", "x_water", "y_water")), " ".join(notes)
+
+
+def test_water_column_has_the_requested_size():
+    """It used to be 30 % x 50 % of the tank whatever was asked, without a warning."""
+    size, notes = _dam(channel_length=1.2, channel_height=0.6, x_water=0.2, y_water=0.4)
+    assert size == (1.2, 0.6, 0.2, 0.4) and "water" not in notes
+
+
+def test_missing_or_too_small_tank_is_completed_and_said():
+    size, notes = _dam(channel_length=1.0, x_water=0.25, y_water=0.5)
+    assert size == (1.0, 1.0, 0.25, 0.5) and "No tank height given" in notes
+    size, notes = _dam(channel_length=1.0, channel_height=0.5, x_water=0.25, y_water=0.5)
+    assert size == (1.0, 0.625, 0.25, 0.5) and "no air above" in notes
+    size, notes = _dam(channel_length=1.0, channel_height=0.5)
+    assert size == (1.0, 0.5, 0.3, 0.25) and "No width given" in notes and "No height given" in notes
+    assert "No tank or water size given" in _dam()[1]

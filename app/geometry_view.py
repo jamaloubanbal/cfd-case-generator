@@ -310,6 +310,8 @@ def _body_text(b: Boundary) -> str:
     sides = np.linalg.norm(np.diff(b.line, axis=0), axis=1)
     if len(sides) == 4 and np.ptp(sides) < 0.01 * sides.mean():
         angle = math.degrees(math.atan2(*(b.line[1] - b.line[0])[::-1])) % 90
+        if 44 < angle < 46:                                  # a diamond: its size is the one across
+            return f"square turned 45°,\n{length(w)} across"
         return f"{length(sides[0])} square" + (f",\nturned {angle:.0f}°" if 1 < angle < 89 else "")
     return f"{length(w)} × {length(h)}"
 

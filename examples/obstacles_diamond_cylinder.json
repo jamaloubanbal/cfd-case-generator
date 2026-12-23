@@ -1,5 +1,5 @@
 {
-  "description": "Water at 5 mm/s in a 50 cm long, 16 cm high channel flows past a diamond-shaped obstacle (a 2 cm square turned 45 degrees) and, further downstream and lower, a 2 cm cylinder. Laminar, Re = 100 on the 2 cm size: show the vortex shedding and how the diamond's wake hits the cylinder.",
+  "description": "Water at 5 mm/s in a 50 cm long, 16 cm high channel flows past a diamond-shaped obstacle (a square turned 45 degrees, 2 cm across from corner to corner) and, further downstream and lower, a 2 cm cylinder. Laminar, Re = 100 on the 2 cm size: show the vortex shedding and how the diamond's wake hits the cylinder.",
   "note": "Hand-written analysis in the format the LLM returns (app/schema.py). `cfdgen describe \"<description>\"` produces the equivalent object with Claude or Ollama.",
   "analysis": {
     "solver": "pimpleFoam",

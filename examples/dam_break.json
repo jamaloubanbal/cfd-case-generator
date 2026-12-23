@@ -79,8 +79,8 @@
     "turb_model": "laminar",
     "geometry_type": "dambreak",
     "geometry_params": {
-      "channel_length": null,
-      "channel_height": null,
+      "channel_length": 1.2,
+      "channel_height": 0.6,
       "branch_width": null,
       "branch_height": null,
       "obstacle_width": null,
@@ -95,7 +95,9 @@
       "chord": null,
       "thickness": null,
       "r_far": null,
-      "wake_length": null
+      "wake_length": null,
+      "x_water": 0.36,
+      "y_water": 0.3
     },
     "warnings": []
   }
