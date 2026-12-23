@@ -1,4 +1,4 @@
-"""Sidebar: CFD code, AI model and credentials, each with a one-line status; geometry sketch.
+"""Sidebar: CFD code, AI model and credentials, each with a one-line status.
 
 Keys set in ``st.session_state``: ``cfd_code``, ``backend``, ``model``, ``api_key``,
 ``base_url``, ``ollama_timeout``, ``ai_ready`` and ``ai_label``.
@@ -11,7 +11,6 @@ import shutil
 
 import streamlit as st
 
-from app.geometry_sketches import get_label, get_sketch
 from app.llm import (
     DEFAULT_CLAUDE_MODEL,
     DEFAULT_OLLAMA_MODEL,
@@ -50,17 +49,13 @@ def _default_provider() -> int:
     return ids.index("gemini")
 
 
-def render_sidebar():
-    """Draw the sidebar; returns the slot for the geometry sketch, which main.py fills with
-    ``render_geometry`` at the end of the script, after the Setup tab has (re)run the analysis."""
+def render_sidebar() -> None:
     with st.sidebar:
         st.markdown("## 🌊 CFD Case Generator")
         st.caption("Describe a flow in plain English; get a simulation case, run it and check the result.")
         _cfd_code()
         _ai_model()
-        slot = st.empty()
         _about()
-    return slot
 
 
 # ── 1. CFD code ──────────────────────────────────────────────────────────────
@@ -154,19 +149,7 @@ def _ollama() -> tuple[bool, str]:
     return True, f"✅ Ready: `{model}`"
 
 
-# ── Geometry sketch and help ─────────────────────────────────────────────────
-
-def render_geometry(slot) -> None:
-    analysis = st.session_state.get("analysis")
-    if not analysis:
-        slot.empty()
-        return
-    geo = analysis.get("geometry_type", "channel")
-    sketch, desc = get_sketch(geo)
-    with slot.container(), st.expander(f"Geometry: {get_label(geo)}", expanded=True):
-        st.caption(desc)
-        st.code(sketch, language=None)
-
+# ── Help ────────────────────────────────────────────────────────────────────
 
 def _about() -> None:
     with st.expander("What it can simulate"):

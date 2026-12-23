@@ -29,15 +29,16 @@ st.set_page_config(page_title="CFD Case Generator", page_icon="🌊", layout="wi
 from app.ui.analysis_view import render_analysis_summary  # noqa: E402
 from app.ui.case_output import render_case_output  # noqa: E402
 from app.ui.convergence import render_convergence_monitor  # noqa: E402
+from app.ui.geometry import render_geometry  # noqa: E402
 from app.ui.parameter_editor import render_parameter_editor  # noqa: E402
 from app.ui.physics_checks import render_physics_checks  # noqa: E402
 from app.ui.problem_input import render_problem_input, render_stl_upload  # noqa: E402
 from app.ui.mesh_upload import render_mesh_upload, render_role_editor  # noqa: E402
 from app.ui.run_panel import reconnect_notice, render_results_tab, render_run_tab, restore_run  # noqa: E402
-from app.ui.sidebar import render_geometry, render_sidebar  # noqa: E402
+from app.ui.sidebar import render_sidebar  # noqa: E402
 
 restore_run()                            # a reload starts a new session: find the run in the URL
-geometry_slot = render_sidebar()
+render_sidebar()
 
 code = "code_saturne" if st.session_state.get("cfd_code") == "code_saturne" else "OpenFOAM"
 st.title("CFD Case Generator")
@@ -57,9 +58,11 @@ with tab_setup:
     render_problem_input()
     analysis = st.session_state.get("analysis")
     if analysis:
+        geometry_slot = st.empty()       # filled below, once the parameter editor has been read
         render_analysis_summary(analysis, st.session_state.get("analysis_notes", []))
         render_role_editor(analysis)
         working = render_parameter_editor(analysis)
+        render_geometry(geometry_slot, working)
         render_physics_checks(working)
         render_case_output(working)
 
@@ -71,5 +74,3 @@ with tab_results:
 
 with tab_log:
     render_convergence_monitor()
-
-render_geometry(geometry_slot)          # last, so it shows the analysis made in this run

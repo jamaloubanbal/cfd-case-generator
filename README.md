@@ -124,7 +124,7 @@ and continuity error, and the flow field, all updated live as the solver writes<
 <summary><b>More screenshots</b>: setup and analysis, result review, code_saturne</summary>
 <p align="center">
   <img src="docs/screenshots/ui_setup_description.png" alt="Setup tab: plain-English problem description and the AI model status" width="900"><br>
-  <sub>Setup: the description, the chosen CFD code and AI model, and the geometry sketch</sub><br><br>
+  <sub>Setup: the description, the chosen CFD code and AI model</sub><br><br>
   <img src="docs/screenshots/ui_setup_analysis.png" alt="The AI's analysis with automatic corrections and assumptions" width="900"><br>
   <sub>The analysis: the description asked for a steady run, but Re = 200 sheds vortices, so the
   checks switch to the transient pimpleFoam and say why</sub><br><br>

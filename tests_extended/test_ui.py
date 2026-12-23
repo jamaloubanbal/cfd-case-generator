@@ -87,3 +87,18 @@ def test_multiblock_geometry_offers_refinement_not_nx():
     keys = {w.key for w in at.number_input}
     assert "pe_nx" not in keys
     assert any(s.key == "pe_mesh_refinement" for s in at.slider)
+
+
+def test_setup_shows_the_geometry_drawing_and_survives_a_failing_one():
+    def run():
+        at = _app()
+        at.session_state["analysis"] = copy.deepcopy(CYLINDER_ANALYSIS)
+        at.run()
+        _no_exceptions(at)
+        return at
+
+    at = run()
+    assert any(h.value == "Geometry: Cylinder in cross-flow" for h in at.subheader)
+    assert at.session_state["_geometry_drawing"][1][0].startswith(b"\x89PNG")
+    with patch("app.ui.geometry.drawing", side_effect=RuntimeError("no")):
+        assert any("No drawing is available" in c.value for c in run().caption)

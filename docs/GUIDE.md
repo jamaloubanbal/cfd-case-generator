@@ -651,7 +651,7 @@ artifact.
 app/
 ├── main.py                 # Streamlit entry point (composes app/ui/*)
 ├── cli.py                  # cfdgen command-line interface
-├── ui/                     # sidebar, problem input, analysis view, parameter editor,
+├── ui/                     # sidebar, problem input, analysis view, geometry drawing, parameter editor,
 │                           # physics checks, case output, run / results tabs,
 │                           # live monitor and log analyser
 ├── live_run.py             # background run (repair agent or code_saturne), live data, trend
@@ -669,7 +669,7 @@ app/
 ├── postprocess/            # pure-Python OpenFOAM mesh/field reader + 2-D renderer
 ├── log_parser.py           # residual extraction from solver logs
 ├── stl_parser.py           # STL bounding box for snappyHexMesh background meshes
-└── geometry_sketches.py    # ASCII sketches shown in the sidebar
+└── geometry_view.py        # the geometry of the case, drawn to scale (Setup tab)
 templates/
 ├── <solver>/               # 0/, constant/, system/ Jinja2 templates per solver
 ├── geometries/<name>/      # blockMeshDict per geometry

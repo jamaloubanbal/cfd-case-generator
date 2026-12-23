@@ -1596,27 +1596,6 @@ class TestEditorSnappyDefaults:
         assert "addLayers       false" in snappy_text
 
 
-class TestGeometrySketchSTL:
-    """geometry_sketches.py has correct stl_import entries."""
-
-    def test_stl_import_sketch_exists(self):
-        from app.geometry_sketches import GEOMETRY_SKETCHES
-        assert "stl_import" in GEOMETRY_SKETCHES
-
-    def test_stl_import_label_is_human_readable(self):
-        from app.geometry_sketches import get_label
-        label = get_label("stl_import")
-        assert "snappy" in label.lower() or "stl" in label.lower()
-        assert label != "stl_import"
-
-    def test_stl_import_sketch_contains_key_elements(self):
-        from app.geometry_sketches import get_sketch
-        sketch, desc = get_sketch("stl_import")
-        assert "inlet" in sketch.lower() or "→" in sketch
-        assert "outlet" in sketch.lower() or "→" in sketch
-        assert "body" in sketch.lower() or "stl" in desc.lower()
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Post-processing dictionaries (sampleDict + probesDict)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2189,14 +2168,3 @@ class TestAirfoilMesh:
         text = (case_dir / "system" / "blockMeshDict").read_text()
         assert "airfoil" in text
         assert "{{" not in text
-
-    # ── Geometry sketches ─────────────────────────────────────────────────
-
-    def test_airfoil_sketch_exists(self):
-        """Airfoil geometry sketch must be present in GEOMETRY_SKETCHES."""
-        from app.geometry_sketches import GEOMETRY_SKETCHES, GEOMETRY_LABELS
-        assert "airfoil" in GEOMETRY_SKETCHES
-        assert "airfoil" in GEOMETRY_LABELS
-        sketch, desc = GEOMETRY_SKETCHES["airfoil"]
-        assert len(sketch) > 0
-        assert "airfoil" in desc.lower() or "grid" in desc.lower()
