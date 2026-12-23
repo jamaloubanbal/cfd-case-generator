@@ -338,7 +338,8 @@ def field_ranges(log: str) -> dict[str, tuple[float, float]]:
 
 def review(case_dir: Path):
     """Judge a code_saturne result with the same verdicts as the OpenFOAM reviewer."""
-    from app.review import Review, _load_request, _stated_speed
+    from app.review import Review, _load_request
+    from app.sanitize import stated_speed
 
     case_dir = Path(case_dir)
     resu = case_dir / "RESU" / RUN_ID
@@ -374,7 +375,7 @@ def review(case_dir: Path):
         r.add("Convergence", "fail", f"Not converged: {worst_f} residual {worst:.2g} after {it} iterations.")
 
     speed = _inlet_speed(analysis)
-    want = _stated_speed(description)
+    want = stated_speed(description)
     if want:
         ok = abs(speed / want - 1) < 0.05
         r.add("Request", "pass" if ok else "fail",

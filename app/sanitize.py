@@ -558,6 +558,7 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
         out.append(f"**Turbulence:** LES and DNS are not supported; the case uses "
                    f"{a.get('turb_model', 'a RANS model')}.")
     out += _scope_mismatches(a, text, own_mesh)
+    out += _speed_and_reynolds_disagree(a, text)
     steady = a.get("solver") in ("buoyantSimpleFoam", "rhoSimpleFoam", "simpleFoam")
     if steady and _TRANSIENT_WORDS.search(text):
         out.append(f"**Time dependence:** the description asks for a time-dependent flow but "
@@ -698,6 +699,49 @@ def _consistent_mach(a: dict, solver: str, description: str | None, notes: list[
         notes.append(f"Ma = {mach:.2f} > {_COMPRESSIBLE_ABOVE} with an incompressible transient solver: "
                      "results will be inaccurate (no transient compressible solver is available).")
     return solver
+
+
+# Speeds written in a description, in any common unit ("5e-3 m/s", "7.5 mm/s", "36 km/h").
+# "9.81 m/s²" is an acceleration, not a speed.
+_SPEED_UNITS = {"m": 1.0, "cm": 1e-2, "mm": 1e-3, "µm": 1e-6, "μm": 1e-6, "um": 1e-6, "km": 1e3, "ft": 0.3048}
+_SPEED_PATTERN = re.compile(
+    r"(?<![\d.,^])(?:(?P<num>\d+(?:[.,]\d+)?(?:e[-+−]?\d+)?)\s*(?:[x×·*]\s*10\s*(?:\^\s*\(?(?P<pow>[-+−]?\d+)\)?"
+    r"|(?P<sup>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)))?|10\s*(?:\^\s*\(?(?P<pow10>[-+−]?\d+)\)?|(?P<sup10>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)))\s*"
+    r"(?:(?P<unit>mm|cm|km|[µμu]m|ft|m)(?:\s*/\s*s(?:ec(?:ond)?)?|[.·\s]s(?:-1|\^-1|⁻¹))"
+    r"|(?P<hour>km\s*/\s*hr?|kph|mph|knots?))(?![\w²³^*])", re.I)
+_PER_HOUR = {"k": 1 / 3.6, "m": 0.44704, "n": 0.514444}          # km/h and kph, mph, knots
+
+
+def stated_speed(description: str | None) -> float | None:
+    """The speed written in the description [m/s]; None without one, or with several that differ."""
+    speeds = []
+    for m in _SPEED_PATTERN.finditer(description or ""):
+        value = float((m["num"] or "1").lower().replace(",", ".").replace("−", "-"))
+        power = m["pow"] or m["pow10"] or (m["sup"] or m["sup10"] or "").translate(_SUPERSCRIPT)
+        if power:
+            value *= 10.0 ** int(power.replace("−", "-"))
+        if m["hour"]:
+            hour = m["hour"].lower()
+            value *= _PER_HOUR["n" if hour.startswith("knot") else hour[0]]
+        else:
+            value *= _SPEED_UNITS[m["unit"].lower()]
+        speeds.append(value)
+    if not speeds or any(not math.isclose(s, speeds[0], rel_tol=1e-6) for s in speeds):
+        return None
+    return speeds[0]
+
+
+def _speed_and_reynolds_disagree(a: dict, text: str) -> list[str]:
+    """The description states a speed and a Reynolds number that cannot both hold for the case's length
+    and viscosity.  The case can only keep one of them, so the user is told before the run."""
+    want, re_want = stated_speed(text), stated_reynolds(text)
+    L, nu = _to_float(a.get("characteristic_length")), _to_float((a.get("fluid") or {}).get("nu"))
+    speed = _first_inlet_speed(a.get("boundary_conditions") or []) or _to_float(a.get("characteristic_velocity"))
+    if not (want and re_want and L and nu and speed) or abs(want * L / nu / re_want - 1) <= _RE_TOLERANCE:
+        return []
+    return [f"**Speed and Reynolds number:** the description says {want:g} m/s and Re = {re_want:g}, but with "
+            f"L = {L:g} m and ν = {nu:g} m²/s that speed gives Re = {want * L / nu:.3g}. The case uses "
+            f"{speed:.3g} m/s (Re = {speed * L / nu:.3g}). Check the speed, the size and the fluid."]
 
 
 def stated_reynolds(description: str | None) -> float | None:

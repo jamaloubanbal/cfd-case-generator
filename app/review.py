@@ -34,7 +34,7 @@ REQUEST_FILE = "cfdgen_analysis.json"
 _RANK = {"pass": 0, "info": 0, "warn": 1, "fail": 2}
 _VERDICT = {0: "trustworthy", 1: "questionable", 2: "unreliable"}
 _TRANSIENT = {"pimpleFoam", "interFoam"}
-_SPEED_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:m/s|m\.s-1|m s-1|m·s⁻¹)", re.I)
+_Y_PLUS_LAMINAR = 11.53       # where the viscous and log layers meet (κ = 0.41, E = 9.8), as in OpenFOAM
 
 
 @dataclass
@@ -95,11 +95,6 @@ def _nu(case_dir: Path, analysis: dict) -> float | None:
             return float(m.group(1))
     nu = (analysis.get("fluid") or {}).get("nu")
     return float(nu) if nu else None
-
-
-def _stated_speed(description: str) -> float | None:
-    speeds = [float(s.replace(",", ".")) for s in _SPEED_RE.findall(description or "")]
-    return speeds[0] if len(set(speeds)) == 1 else None      # ambiguous with several speeds
 
 
 def _last_float(pattern: str, text: str) -> float | None:
@@ -204,7 +199,7 @@ def _inlet_patches(case) -> list[str]:
 
 def _check_request(r: Review, case, analysis: dict, description: str, case_dir: Path) -> float | None:
     """Speed / Re / Mach in the description against what the files actually simulate."""
-    from app.sanitize import stated_mach, stated_reynolds
+    from app.sanitize import stated_mach, stated_reynolds, stated_speed
 
     inlets = _inlet_patches(case)
     if not inlets and analysis.get("geometry_type") == "imported_mesh":
@@ -227,7 +222,7 @@ def _check_request(r: Review, case, analysis: dict, description: str, case_dir: 
         return speed
 
     problems, ok = [], []
-    want = _stated_speed(description)
+    want = stated_speed(description)
     if want:
         (ok if abs(speed / want - 1) < 0.05 else problems).append(
             f"inlet speed {speed:.4g} m/s, description says {want:g} m/s")
@@ -239,6 +234,9 @@ def _check_request(r: Review, case, analysis: dict, description: str, case_dir: 
         if re_want:
             (ok if abs(re_sim / re_want - 1) < 0.05 else problems).append(
                 f"Re {re_sim:.4g}, description says {re_want:g}")
+            if want and problems and abs(want * float(L) / nu / re_want - 1) > 0.05:
+                problems.append(f"with L = {float(L):g} m and ν = {nu:g} m²/s, {want:g} m/s gives "
+                                f"Re {want * float(L) / nu:.4g}, so the stated speed and Re do not agree")
     T = float(analysis.get("T_ref") or 300.0)
     ma_sim = speed / math.sqrt(1.4 * 287.0 * T)
     r.facts["Ma"] = float(f"{ma_sim:.3g}")
@@ -255,8 +253,8 @@ def _check_request(r: Review, case, analysis: dict, description: str, case_dir: 
     return speed
 
 
-def _patch_type(case_dir: Path, patch: str) -> str:
-    text = (case_dir / "0/U").read_text()
+def _patch_type(case_dir: Path, patch: str, field: str = "0/U") -> str:
+    text = (case_dir / field).read_text()
     m = re.search(rf"\b{re.escape(patch)}\s*\{{[^}}]*?type\s+(\w+)", text, re.S)
     return m.group(1) if m else ""
 
@@ -308,20 +306,24 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
         cc, fc, fa, owner = case.cell_centres, case.face_centres, case.face_areas, case.owner
     except Exception:
         return
+    # The rule of OpenFOAM's yPlus.  With a k-based wall function (nutk…): from k, u_τ = C_μ^¼·√k, in the
+    # log layer; from the wall shear, u_τ² = (ν + ν_t,wall)·|U_t|/d, below it, where k → 0 and the k-based
+    # value is far too small (NACA 0012 resolved to the wall: 0.03 instead of 0.5).  Otherwise the shear.
     yp, area = [], []
     for p in walls:
         s = case.patch_faces(p)
         n = fa[s] / np.linalg.norm(fa[s], axis=1, keepdims=True)
         own = owner[s]
         d = np.abs(np.einsum("ij,ij->i", cc[own] - fc[s], n))
-        if k is not None:
-            u_tau = 0.09 ** 0.25 * np.sqrt(np.clip(k[own], 0, None))
-        else:
-            Uw = np.atleast_2d(case.patch_field("U", t, p))
-            du = U[own] - Uw
-            ut = np.linalg.norm(du - np.einsum("ij,ij->i", du, n)[:, None] * n, axis=1)
-            u_tau = np.sqrt(nu * ut / np.maximum(d, 1e-30))
-        yp.append(d * u_tau / nu)
+        du = U[own] - np.atleast_2d(case.patch_field("U", t, p))
+        ut = np.linalg.norm(du - np.einsum("ij,ij->i", du, n)[:, None] * n, axis=1)
+        has_nut = (case.path / t / "nut").exists()
+        nut_w = np.clip(np.asarray(case.patch_field("nut", t, p), float), 0, None) if has_nut else 0.0
+        y = np.sqrt((nu + nut_w) * ut * d) / nu
+        if k is not None and (not has_nut or _patch_type(case.path, p, f"{t}/nut").startswith("nutk")):
+            y_k = d * 0.09 ** 0.25 * np.sqrt(np.clip(k[own], 0, None)) / nu
+            y = np.where(y_k >= _Y_PLUS_LAMINAR, y_k, y)
+        yp.append(y)
         area.append(np.linalg.norm(fa[s], axis=1))
     yp, area = np.concatenate(yp), np.concatenate(area)
     mean, p95 = float(np.average(yp, weights=area)), float(np.percentile(yp, 95))

@@ -1,0 +1,61 @@
+"""Wall y⁺ as OpenFOAM computes it, and a stop request that the solver notices."""
+
+import numpy as np
+import pytest
+
+from app import agent
+from app.review import Review, _check_yplus
+
+NU, D = 1e-5, 1e-3
+
+
+def _yplus(tmp_path, u, k, nut, patch_type="nutkWallFunction"):
+    """One wall cell of height 2D: speed *u*, turbulence *k* and wall viscosity *nut*."""
+    (tmp_path / "5").mkdir(exist_ok=True)
+    (tmp_path / "5/k").write_text("")
+    (tmp_path / "5/nut").write_text(f"boundaryField\n{{\n    wall\n    {{\n        type {patch_type};\n    }}\n}}\n")
+
+    class Case:
+        path = tmp_path
+        boundary = {"wall": {"type": "wall", "nFaces": 1}}
+        cell_centres, face_centres = np.array([[0, D, 0.0]]), np.array([[0, 0, 0.0]])
+        face_areas, owner = np.array([[0, -1.0, 0]]), np.array([0])
+        field = staticmethod(lambda name, t: np.array([[u, 0, 0.0]]) if name == "U" else np.array([k]))
+        patch_field = staticmethod(lambda name, t, p: np.array([[0, 0, 0.0]]) if name == "U" else np.array([nut]))
+        patch_faces = staticmethod(lambda p: slice(0, 1))
+    r = Review(tmp_path)
+    _check_yplus(r, Case, "5", {"turb_model": "kOmegaSST", "fluid": {"nu": NU}}, tmp_path)
+    return r.facts["y_plus"]["mean"]
+
+
+def test_y_plus_in_the_viscous_sublayer_comes_from_the_wall_shear(tmp_path):
+    # u⁺ = y⁺ there: u = 0.09 m/s at D gives u_τ = 0.03 m/s and y⁺ = 3; k ≈ 0 would give about 0.05
+    assert _yplus(tmp_path, u=0.09, k=1e-6, nut=0.0) == pytest.approx(3.0, abs=0.01)
+
+
+def test_y_plus_in_the_log_layer_comes_from_k_with_a_k_based_wall_function(tmp_path):
+    k = (0.5 / 0.09 ** 0.25) ** 2                                         # u_τ = 0.5 m/s: y⁺ = 50
+    assert _yplus(tmp_path, u=1.0, k=k, nut=0.0) == pytest.approx(50.0, abs=0.01)
+    shear = np.sqrt(NU * 1.0 * D) / NU
+    assert _yplus(tmp_path, u=1.0, k=k, nut=0.0, patch_type="nutUSpaldingWallFunction") == pytest.approx(shear, abs=0.01)
+
+
+def test_a_stop_soon_after_the_case_was_written_is_dated_past_openfoams_skew(tmp_path):
+    """OpenFOAM ignores a change dated less than 10 s after the file it read."""
+    control = tmp_path / "system/controlDict"
+    control.parent.mkdir()
+    control.write_text("stopAt          endTime;\n")
+    written = control.stat().st_mtime
+    seen = []
+
+    class Solver:
+        pid = -1
+        def wait(self, timeout=None):
+            seen.append((control.read_text(), control.stat().st_mtime))
+            return 0
+        def poll(self):
+            return 0
+    agent._write_now_and_stop(tmp_path, Solver(), grace=1)
+    text, stamp = seen[0]
+    assert "writeNow" in text and stamp - written > agent.MODIFICATION_SKEW
+    assert "endTime" in control.read_text()
