@@ -28,6 +28,7 @@ import re
 import shutil
 import signal
 import subprocess
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -98,6 +99,7 @@ def run(case_dir: Path, timeout: int | None = None, on_process=None) -> int:
 
 
 WRITE_NOW_GRACE = 60          # s left to the solver to save its current state after a timeout
+MODIFICATION_SKEW = 10        # s: OpenFOAM's default fileModificationSkew (etc/controlDict)
 
 
 def _write_now_and_stop(case_dir: Path, proc: subprocess.Popen, grace: int = WRITE_NOW_GRACE) -> None:
@@ -111,8 +113,14 @@ def _write_now_and_stop(case_dir: Path, proc: subprocess.Popen, grace: int = WRI
     original = control.read_text() if control.exists() else None
     try:
         if original is not None and re.search(r"^\s*stopAt\s+\w+\s*;", original, re.M):
+            before = control.stat().st_mtime
             control.write_text(re.sub(r"^(\s*stopAt\s+)\w+(\s*;)", r"\1writeNow\2", original,
                                       count=1, flags=re.M))
+            # OpenFOAM only sees a file as modified when its time stamp moved by more than
+            # fileModificationSkew (10 s by default): date it past that, or a stop soon after
+            # the case was written would go unnoticed and the run would continue to its end.
+            stamp = max(time.time(), before + MODIFICATION_SKEW + 1)
+            os.utime(control, (stamp, stamp))
             try:
                 proc.wait(timeout=grace)
             except subprocess.TimeoutExpired:

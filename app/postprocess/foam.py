@@ -188,9 +188,10 @@ class FoamCase:
     def patch_field(self, name: str, time: str, patch: str) -> np.ndarray:
         """Face values on *patch*.
 
-        Uses the patch's ``value`` entry when it is written (fixedValue, calculated, …);
-        for zeroGradient-type patches, which store no value, the owner-cell value is
-        returned — which is exactly the zero-gradient face value.
+        Uses the patch's ``value`` entry when it is written (fixedValue, calculated, …).
+        ``noSlip`` stores no value: its face value is zero.  For zeroGradient-type patches,
+        which store no value either, the owner-cell value is returned — which is exactly the
+        zero-gradient face value.
         """
         text = self._field_text(name, time)
         bf = text[text.index("boundaryField"):]
@@ -200,4 +201,8 @@ class FoamCase:
             v = re.search(r"\bvalue\s+(.*?);", m.group(1), re.S)
             if v:
                 return _parse_values(v.group(1), n)
+            kind = re.search(r"\btype\s+(\w+)\s*;", m.group(1))
+            if kind and kind.group(1) == "noSlip":
+                cells = self.field(name, time)
+                return np.zeros((n,) + np.shape(cells)[1:])
         return self.field(name, time)[self.owner[self.patch_faces(patch)]]
