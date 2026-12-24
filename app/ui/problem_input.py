@@ -77,15 +77,15 @@ def render_problem_input() -> None:
         key="user_description",
     )
 
-    ready = st.session_state.get("ai_ready", False)          # set by the sidebar
-    help_text = "" if ready else "Set up the AI model in the sidebar first (its status line says what is missing)."
-
-    clicked = st.button(
-        "Analyse my problem", type="primary", key="btn_analyse",
-        disabled=not (description.strip() and ready), help=help_text,
-    )
-    if clicked and description.strip():
-        _run_analysis(description)
+    # Never disabled: the description and the API key only reach the app when their box loses the
+    # focus, so a first click on a disabled button would be lost.
+    if st.button("Analyse my problem", type="primary", key="btn_analyse"):
+        if not st.session_state.get("ai_ready", False):          # set by the sidebar
+            st.warning("Set up the AI model in the sidebar first (its status line says what is missing).", icon="🔑")
+        elif not description.strip():
+            st.warning("Describe your problem in the box above first.", icon="✏️")
+        else:
+            _run_analysis(description)
 
 
 def _run_analysis(description: str) -> None:

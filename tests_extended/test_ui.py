@@ -34,9 +34,6 @@ def test_app_renders_without_analysis():
     at = _app().run()
     _no_exceptions(at)
     assert "CFD Case Generator" in at.title[0].value
-    # Analyse is disabled until an API key and a description are present
-    analyse = next(b for b in at.button if b.key == "btn_analyse")
-    assert analyse.disabled
 
 
 def test_full_flow_analyse_generate(monkeypatch):
@@ -65,6 +62,24 @@ def test_full_flow_analyse_generate(monkeypatch):
     names = zipfile.ZipFile(io.BytesIO(zip_bytes)).namelist()
     assert any(n.endswith("system/blockMeshDict") for n in names)
     assert any(n.endswith("Allrun") for n in names)
+
+
+@pytest.mark.parametrize("key, text, message", [
+    ("", "Air in a 2-D channel at 1 m/s", "Set up the AI model"), ("sk-ant-test", "", "Describe your problem")])
+def test_analyse_is_always_clickable_and_says_what_is_missing(monkeypatch, key, text, message):
+    """The browser sends a box's text only when it loses the focus: on a disabled button that first click was lost."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with patch("app.ui.problem_input.analyze_cfd_problem") as mock_llm:
+        at = _app().run()
+        at.sidebar.selectbox(key="provider_choice").set_value("claude").run()
+        at.sidebar.text_input[0].input(key).run()
+        at.text_area(key="user_description").input(text).run()
+        analyse = next(b for b in at.button if b.key == "btn_analyse")
+        assert not analyse.disabled
+        analyse.click().run()
+        _no_exceptions(at)
+        mock_llm.assert_not_called()
+        assert any(message in w.value for w in at.warning)
 
 
 def test_mesh_editor_override_reaches_generated_case():
