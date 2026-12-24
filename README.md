@@ -15,7 +15,7 @@ or two on the shared server, larger ones are better run locally).
 <p align="center">
   <img src="docs/screenshots/demo.gif" alt="Web app demo: a description of water flowing past a diamond and a cylinder is analysed, drawn to scale, generated, run live in OpenFOAM and reviewed as trustworthy" width="900"><br>
   <em>"Water at 5 mm/s in a 50 cm long channel flows past a 2 cm diamond and a 2 cm cylinder… Re = 100"
-  → geometry drawn to scale, analysis and physics checks → gmsh mesh and OpenFOAM run, watched live → automatic review:
+  → analysis, geometry drawn to scale → gmsh mesh and OpenFOAM run, watched live → automatic review:
   <b>trustworthy</b> (the run took 4 min 46 s; it is sped up about 25 times here)</em>
 </p>
 
@@ -126,7 +126,7 @@ and continuity error, and the flow field, all updated live as the solver writes<
   <img src="docs/screenshots/ui_setup_description.png" alt="Setup tab: plain-English problem description, the AI model status and the geometry drawn to scale" width="900"><br>
   <sub>Setup: the description, the chosen CFD code and AI model, and the geometry of the case
   drawn to scale</sub><br><br>
-  <img src="docs/screenshots/ui_setup_analysis.png" alt="The AI's analysis with automatic corrections and assumptions" width="900"><br>
+  <img src="docs/screenshots/ui_setup_analysis.png" alt="The AI's analysis, the mesh the case will have, automatic corrections and assumptions" width="900"><br>
   <sub>The analysis: the description asked for a steady run, but Re = 200 sheds vortices, so the
   checks switch to the transient pimpleFoam and say why</sub><br><br>
   <img src="docs/screenshots/ui_results.png" alt="Results tab: result review checks and velocity field" width="900"><br>
