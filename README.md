@@ -13,10 +13,10 @@ reference data and repaired automatically when they fail**.
 or two on the shared server, larger ones are better run locally).
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" alt="Web app demo: a description of water flowing past a diamond and a cylinder is analysed, generated, run live in OpenFOAM and reviewed as trustworthy" width="900"><br>
-  <em>"Water at 1 cm/s in a 2 m long channel flows past a 10 cm diamond and a 5 cm cylinder… Re = 20"
-  → analysis and physics checks → gmsh mesh and OpenFOAM run, watched live → automatic review:
-  <b>trustworthy</b> (real time ≈ 80 s, sped up)</em>
+  <img src="docs/screenshots/demo.gif" alt="Web app demo: a description of water flowing past a diamond and a cylinder is analysed, drawn to scale, generated, run live in OpenFOAM and reviewed as trustworthy" width="900"><br>
+  <em>"Water at 5 mm/s in a 50 cm long channel flows past a 2 cm diamond and a 2 cm cylinder… Re = 100"
+  → geometry drawn to scale, analysis and physics checks → gmsh mesh and OpenFOAM run, watched live → automatic review:
+  <b>trustworthy</b> (the run took 4 min 46 s; it is sped up about 25 times here)</em>
 </p>
 
 ## Results at a glance
@@ -178,12 +178,12 @@ itself, through the same sanitiser, repair agent and reviewer
 claude mcp add cfdgen -- bash -c 'source /usr/share/openfoam/etc/bashrc && exec cfdgen-mcp'
 ```
 
-Asked to simulate *"water past a 10 cm diamond and a 5 cm cylinder in a channel, steady, laminar,
+Asked to simulate *"water at 0.2 mm/s past a 10 cm diamond and a 10 cm cylinder in a channel, steady, laminar,
 Re = 20"*, an assistant chains the tools in about 30 s ([full session](docs/GUIDE.md#example-session)):
 
 ```text
 prepare_setup → no corrections, nothing unrepresentable · generate_case → simpleFoam, shapes_2d (gmsh)
-start_run / run_status → converged in 893 iterations · review_case → trustworthy (Re 20 as asked, mass 0.00 %)
+start_run / run_status → converged in 800 iterations · review_case → trustworthy (Re 20 as asked, mass 0.00 %)
 ```
 
 ## How it works

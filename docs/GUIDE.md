@@ -316,9 +316,9 @@ Claude Desktop (`claude_desktop_config.json`) or Cursor (`.cursor/mcp.json`):
 
 ### Example session
 
-The user asks the assistant: *"Water at 1 cm/s in a 2 m long, 60 cm high channel flows past a
-10 cm diamond-shaped obstacle and a cylinder of 5 cm radius further downstream. Steady,
-laminar, Re = 20. Simulate it and tell me if the result can be trusted."* The assistant reads
+The user asks the assistant: *"Water at 0.2 mm/s in a 2 m long, 60 cm high channel flows past a
+diamond-shaped obstacle (a square turned 45 degrees, 10 cm across) and a cylinder of 5 cm radius
+further downstream. Steady, laminar, Re = 20. Simulate it and tell me if the result can be trusted."* The assistant reads
 `analysis_schema`, writes the analysis (geometry `shapes_2d`: a 45°-rotated square and a
 circle), and calls the tools. The results below are what the server returned (shortened):
 
@@ -326,15 +326,15 @@ circle), and calls the tools. The results below are what the server returned (sh
 prepare_setup   corrections: none · not_represented: none
                 checks: Laminar regime (Re = 20) · Wall treatment (laminar) · ~20,000 cells (2-D)
 generate_case   diamond_re20: simpleFoam · shapes_2d · laminar · 22 files (incl. domain.geo)
-start_run       run_id dlbISC00Exc · simpleFoam · steady · up to 1000 iterations
-run_status      10 s   solving   iteration 329   converging: falling 0.36 decades / 100 iterations
-run_status      20 s   solving   iteration 675   converged: all residuals below 1e-4
-run_status      30 s   success   iteration 893   converged
+start_run       run_id pjXllxqw3io · simpleFoam · steady · up to 1000 iterations
+run_status      10 s   solving   iteration 375   converging: falling 0.28 decades / 100 iterations
+run_status      20 s   solving   iteration 759   converged: all residuals below 1e-4
+run_status      21 s   success   iteration 800   converged
 review_case     trustworthy
-                Convergence   pass  converged in 893 iterations (residual control met)
-                Request       pass  Re 20, description says 20
+                Convergence   pass  converged in 800 iterations (residual control met)
+                Request       pass  inlet speed 0.0002 m/s and Re 20, as in the description
                 Mass balance  pass  net flux 0.00 % of the inflow
-                Fields        pass  finite and plausible (max |U| 0.0173 m/s)
+                Fields        pass  finite and plausible (max |U| 0.000333 m/s)
 ```
 
 The same tools also stop an assistant from overpromising. Asked for *"supersonic Mach 3 air
