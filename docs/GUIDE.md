@@ -107,6 +107,8 @@ flowchart LR
      developed profile at the inlet"); see [Inlet profile](#inlet-profile)
    - a viscosity outside the range of real fluids is corrected, unless U·L/ν with it gives
      the Reynolds number the description asks for (a deliberate "numerical" fluid)
+   - pipes and cylinders: Re uses the diameter, also when the AI gives the radius as the length, and
+     a diameter or radius written in the description replaces a different one from the AI
    - a Reynolds number that disagrees with U·L/ν: a value stated in the description wins and
      the velocity is rescaled; otherwise Re is recomputed from the velocity
    - a Mach number stated in the description sets the velocity; above Ma ≈ 0.3 the

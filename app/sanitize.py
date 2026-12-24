@@ -143,6 +143,9 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     else:
         a["shapes"] = None
 
+    # ── Pipe and cylinder: the size in the description, and Re on the diameter ──
+    _diameter(a, description, notes)
+
     # ── Fluid properties ─────────────────────────────────────────────────────
     fluid = a.get("fluid") if isinstance(a.get("fluid"), dict) else {}
     name = str(fluid.get("name") or ("water" if solver == "interFoam" else "air"))
@@ -913,6 +916,53 @@ def _missing_inflow(a: dict, nu: float, description: str | None, notes: list[str
 
 def _vec(U) -> str:
     return "(" + ", ".join(f"{c:g}" for c in U) + ")"
+
+
+_SIZE = r"(\d+(?:[.,]\d+)?(?:e[-+]?\d+)?)[ -]?(mm|cm|µm|μm|um|m|inch(?:es)?|ft)\b"
+_SIZE_UNITS = {"mm": 1e-3, "cm": 1e-2, "µm": 1e-6, "μm": 1e-6, "um": 1e-6, "m": 1.0, "inch": 0.0254, "inches": 0.0254, "ft": 0.3048}
+_ROUND = r"(?P<{}>diameter|radius)\b(?! of curvature)"
+_ROUND_SIZE = (
+    re.compile(_SIZE + r"[ -](?:(?:in|inner|outer|internal|external|inside|outside|nominal|pipe|cylinder)[ -]){0,2}"
+               + _ROUND.format("what"), re.I),
+    re.compile(r"(?<!bend )(?<!curvature )" + _ROUND.format("what") + r"(?: ?\(?[DdRr]\)?)? ?(?:of|=|:|is|≈)? ?" + _SIZE, re.I),
+    re.compile(r"\b(?P<what>D) ?= ?" + _SIZE))
+
+
+def stated_diameter(description: str | None) -> float | None:
+    """The diameter [m] written in the description, as a diameter or a radius; None without one or with several."""
+    found = []
+    for pattern in _ROUND_SIZE:
+        for m in pattern.finditer(description or ""):
+            number, unit = (g for g in m.groups() if g != m["what"])
+            size = float(number.lower().replace(",", ".")) * _SIZE_UNITS[unit.lower()]
+            found.append(size * (2 if m["what"].lower() == "radius" else 1))
+    if not found or found[0] <= 0 or any(not math.isclose(d, found[0], rel_tol=1e-6) for d in found):
+        return None
+    return found[0]
+
+
+def _diameter(a: dict, description: str | None, notes: list[str]) -> None:
+    """A pipe's or a cylinder's Reynolds number uses its diameter.
+
+    Small models give the radius as the characteristic length: Re is then half its usual value, and a Reynolds
+    number stated in the description would double the velocity."""
+    shape = a.get("geometry_type")
+    if shape not in ("pipe", "cylinder"):
+        return
+    key = f"{shape}_radius"
+    gp = a["geometry_params"] = dict(a["geometry_params"]) if isinstance(a.get("geometry_params"), dict) else {}
+    radius, stated = _to_float(gp.get(key)), stated_diameter(description)
+    if stated and radius and abs(2 * radius / stated - 1) > 0.01:
+        notes.append(f"The description gives a {shape} diameter of {stated:g} m: using it instead of the model's {2 * radius:g} m.")
+    if stated:
+        radius = gp[key] = stated / 2
+    if not radius or radius <= 0 or re.search(r"\bbased on (?:the |its )?(?:\w+ )?radius\b", description or "", re.I):
+        return
+    length = _to_float(a.get("characteristic_length"))
+    if not length or abs(length / (2 * radius) - 1) > 0.01:
+        if length:
+            notes.append(f"Reynolds number on the {shape} diameter, {2 * radius:g} m (the model used a length of {length:g} m).")
+        a["characteristic_length"] = 2 * radius
 
 
 def _consistent_reynolds(a: dict, solver: str, char_len: float, nu: float,
