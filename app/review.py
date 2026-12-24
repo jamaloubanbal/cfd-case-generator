@@ -34,6 +34,7 @@ REQUEST_FILE = "cfdgen_analysis.json"
 _RANK = {"pass": 0, "info": 0, "warn": 1, "fail": 2}
 _VERDICT = {0: "trustworthy", 1: "questionable", 2: "unreliable"}
 _TRANSIENT = {"pimpleFoam", "interFoam"}
+_NO_FLOW = 1e-9                         # m/s: below this nothing flows (micro-channels have about 1e-6)
 _Y_PLUS_LAMINAR = 11.53       # where the viscous and log layers meet (κ = 0.41, E = 9.8), as in OpenFOAM
 
 
@@ -216,7 +217,10 @@ def _check_request(r: Review, case, analysis: dict, description: str, case_dir: 
             continue
     speed = max(speeds) if speeds else None
     if not speed:
-        r.add("Request", "info", "No inflow boundary: speed, Re and Mach are not compared.")
+        if speeds and (stated_speed(description) or stated_reynolds(description) or stated_mach(description)):
+            r.add("Request", "fail", "The simulation does not match the description: the inlet speed is zero.")
+        else:
+            r.add("Request", "info", "No inflow boundary: speed, Re and Mach are not compared.")
         return None
     r.facts["inlet_speed"] = round(speed, 6)
     if not description:
@@ -359,6 +363,9 @@ def _check_fields(r: Review, case, t: str, u_ref: float | None) -> None:
         r.add("Fields", "fail", "The velocity field contains NaN or infinite values.")
         return
     r.facts["max_U"] = float(f"{Umag.max():.4g}")
+    if Umag.max() < _NO_FLOW:
+        r.add("Fields", "fail", "Nothing moves: the velocity is zero everywhere. Check the inlet speed.")
+        return
     if u_ref and Umag.max() > 10 * float(u_ref):
         problems.append(f"max |U| {Umag.max():.3g} m/s is over 10× the reference {float(u_ref):.3g} m/s")
     for name, lo, hi in (("k", 0.0, None), ("alpha.water", -1e-3, 1 + 1e-3)):

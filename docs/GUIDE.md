@@ -98,6 +98,8 @@ flowchart LR
      confirmation
    - geometry that does not fit its domain
    - inlet velocities that do not point into the domain
+   - an inlet speed that is zero or missing: the speed of the description is used, else the AI's
+     characteristic velocity, and the app says so; without any, the analysis is refused
    - wall roughness (turbulent flow): a sand-grain height or relative roughness written in the
      description, or a named material (commercial steel, cast iron, concrete…), sets k_s for
      rough wall functions (nutkRoughWallFunction); the wall cells are kept taller than it

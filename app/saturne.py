@@ -340,7 +340,7 @@ def field_ranges(log: str) -> dict[str, tuple[float, float]]:
 
 def review(case_dir: Path):
     """Judge a code_saturne result with the same verdicts as the OpenFOAM reviewer."""
-    from app.review import Review, _load_request
+    from app.review import _NO_FLOW, Review, _load_request
     from app.sanitize import stated_speed
 
     case_dir = Path(case_dir)
@@ -399,6 +399,9 @@ def review(case_dir: Path):
         r.add("Fields", "fail" if vmag is not None else "info", "Velocity range not available or not finite.")
     else:
         r.facts["max_U"] = vmag[1]
+        if vmag[1] < _NO_FLOW:
+            r.add("Fields", "fail", "Nothing moves: the velocity is zero everywhere. Check the inlet speed.")
+            return r
         status = "warn" if speed and vmag[1] > 10 * speed else "pass"
         r.add("Fields", status, f"max |U| {vmag[1]:.3g} m/s (inflow {speed:.3g} m/s).")
     return r

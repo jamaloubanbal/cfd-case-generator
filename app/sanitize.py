@@ -234,6 +234,9 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
             and solver == "buoyantSimpleFoam":
         a["fluid"]["sutherland"] = True
 
+    # ── A through-flow case needs a flow ─────────────────────────────────────
+    _missing_inflow(a, nu, description, notes)
+
     # ── Inlet velocities must point into the domain ──────────────────────────
     _fix_inlet_directions(a, notes)
 
@@ -872,6 +875,40 @@ def _fix_inlet_directions(a: dict, notes: list[str]) -> None:
             bc["values"]["U"] = [speed, 0.0, 0.0]
             notes.append(f"Inlet velocity on {name} {_vec(U)} did not point into the domain (+x) — "
                          f"using ({speed:g}, 0, 0).")
+
+
+_WALL_NAME = re.compile(r"wall|lid|plate|belt|top|bottom|floor|ceiling|upper|lower", re.I)
+
+
+def _missing_inflow(a: dict, nu: float, description: str | None, notes: list[str]) -> None:
+    """Give the inlet a speed when the model gave zero or none.
+
+    A model once answered (0, 0, 0) for "mean speed 0.05 m/s": the case ran without any flow.  Without an inlet
+    entry the generators fall back to 1 m/s, which nobody asked for either."""
+    if a["solver"] not in _INCOMPRESSIBLE + ("rhoSimpleFoam",) or a.get("geometry_type") in ("cavity", "dambreak", "plume"):
+        return
+    bcs = a["boundary_conditions"]
+    speed_of = lambda bc: math.sqrt(sum(c * c for c in bc["values"].get("U") or []))      # noqa: E731
+    inlets = [bc for bc in bcs if is_inlet_name(bc["patch_name"])]
+    if any(speed_of(bc) > 0 for bc in inlets):
+        return
+    if any(bc["values"].get("U") for bc in inlets) and any(speed_of(bc) > 0 and _WALL_NAME.search(bc["patch_name"]) for bc in bcs):
+        return                                                    # no inflow, but a wall that moves
+    re_user, length = stated_reynolds(description), a["characteristic_length"]
+    sources = [(stated_speed(description), "the description's speed"),
+               (max((speed_of(bc) for bc in bcs), default=0.0), "the speed it gave for another boundary"),
+               (re_user * nu / length if re_user else None, f"the speed for Re = {re_user or 0:g}"),
+               (a["characteristic_velocity"], "its characteristic velocity; check it")]
+    speed, source = next(((s, why) for s, why in sources if s), (None, ""))
+    if speed is None:
+        raise AnalysisError("no inlet speed was found, so nothing would flow. Add the speed (or the Reynolds number) to the description")
+    if not inlets:
+        inlets = [{"patch_name": "inlet", "type": "fixedValue", "values": {}}]
+        bcs.extend(inlets)
+    for bc in inlets:
+        bc["values"]["U"] = [speed, 0.0, 0.0]
+    a["characteristic_velocity"] = a["characteristic_velocity"] or speed
+    notes.append(f"The model gave no inlet speed: using {speed:.4g} m/s ({source}).")
 
 
 def _vec(U) -> str:
