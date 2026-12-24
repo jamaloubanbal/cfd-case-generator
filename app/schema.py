@@ -4,7 +4,8 @@ JSON schema for the LLM's CFD analysis.
 The same schema is sent to both backends so the model is *constrained* to
 produce a valid object instead of being asked nicely:
 
-* Claude — ``output_config={"format": {"type": "json_schema", "schema": ...}}``
+* Claude — ``output_config={"format": {"type": "json_schema", "schema": ...}}``, in the
+  form of :func:`compact` because of a limit on nullable fields
 * Ollama — ``"format": <schema>`` (structured outputs, Ollama ≥ 0.5)
 
 Structured outputs do not support numeric bounds (``minimum``/``maximum``), so
@@ -101,3 +102,78 @@ ANALYSIS_SCHEMA: dict = _obj({
     "shapes": {"anyOf": [SHAPES_SPEC_SCHEMA, {"type": "null"}]},     # geometry "shapes_2d" only
     "warnings": {"type": "array", "items": _STR},
 })
+
+
+# ── The same schema for Claude ───────────────────────────────────────────────
+#
+# Claude models up to 5.5 accept at most 16 fields with alternatives (such as "number or null") in one
+# request; the analysis has twice as many.  compact() rewrites a schema without any: the numbers that may be
+# unknown become one list of name/value pairs, and a list or object that may be null becomes a list that may
+# be empty.  expand() turns the answer back into the original form.
+
+MAX_ALTERNATIVES = 16
+_KNOWN = "known_numbers"
+COMPACT_NOTE = f"""
+
+Output format: where the instructions above say null, the schema has no null. Put each optional number in the
+"{_KNOWN}" list of its object, as its name and its value, and leave out the names that are unknown, not stated or not
+applicable. For an optional list or object give an empty list; an optional object that applies is a list of one."""
+
+
+def alternatives(schema) -> int:
+    """How many fields of *schema* have alternatives (``anyOf`` or a list of types)."""
+    if isinstance(schema, dict):
+        return (("anyOf" in schema or isinstance(schema.get("type"), list))
+                + sum(alternatives(v) for v in schema.values()))
+    return sum(alternatives(v) for v in schema) if isinstance(schema, list) else 0
+
+
+def _or_null(schema: dict) -> dict | None:
+    """The schema X of "X or null", else None."""
+    options = schema.get("anyOf") or []
+    rest = [o for o in options if o != {"type": "null"}]
+    return rest[0] if len(options) == 2 and len(rest) == 1 else None
+
+
+def compact(schema: dict) -> dict:
+    if schema.get("type") == "array":
+        return {**schema, "items": compact(schema["items"])}
+    if schema.get("type") != "object":
+        return schema
+    properties, numbers = {}, []
+    for name, sub in schema["properties"].items():
+        inner = _or_null(sub)
+        if inner is None:
+            properties[name] = compact(sub)
+        elif inner == _NUM:
+            numbers.append(name)
+        elif inner["type"] == "array":
+            properties[name] = compact(inner)
+        else:
+            properties[name] = {"type": "array", "items": compact(inner)}
+    if numbers:
+        properties[_KNOWN] = {"type": "array", "items": _obj({"name": {"type": "string", "enum": numbers}, "value": _NUM})}
+    return _obj(properties)
+
+
+def expand(answer, schema: dict):
+    """*answer*, given in the form of ``compact(schema)``, in the form of *schema*."""
+    if schema.get("type") == "array" and isinstance(answer, list):
+        return [expand(x, schema["items"]) for x in answer]
+    if schema.get("type") != "object" or not isinstance(answer, dict):
+        return answer
+    # the capitals of an enum value are not guaranteed
+    known = {str(p.get("name")).lower(): p.get("value") for p in answer.get(_KNOWN) or [] if isinstance(p, dict)}
+    out = {}
+    for name, sub in schema["properties"].items():
+        inner = _or_null(sub)
+        if inner is None:
+            if name in answer:
+                out[name] = expand(answer[name], sub)
+        elif inner == _NUM:
+            out[name] = known.get(name.lower())
+        elif inner["type"] == "array":
+            out[name] = expand(answer.get(name), inner) or None
+        else:
+            out[name] = expand((answer.get(name) or [None])[0], inner)
+    return out

@@ -277,7 +277,7 @@ class TestAnalyzeStructuredOutput:
 
     def test_default_model_uses_schema_and_refusal_fallbacks(self):
         from app.llm import DEFAULT_CLAUDE_MODEL, analyze_cfd_problem
-        from app.schema import ANALYSIS_SCHEMA
+        from app.schema import ANALYSIS_SCHEMA, compact
         with patch("app.llm.anthropic.Anthropic") as mock_cls:
             client = mock_cls.return_value
             client.beta.messages.create.return_value = self._message(json.dumps(SAMPLE_ANALYSIS))
@@ -285,8 +285,37 @@ class TestAnalyzeStructuredOutput:
         kwargs = client.beta.messages.create.call_args.kwargs
         assert kwargs["model"] == DEFAULT_CLAUDE_MODEL
         assert kwargs["fallbacks"] == "default"
-        assert kwargs["output_config"]["format"] == {"type": "json_schema", "schema": ANALYSIS_SCHEMA}
+        assert kwargs["output_config"]["format"] == {"type": "json_schema", "schema": compact(ANALYSIS_SCHEMA)}
+        assert "known_numbers" in kwargs["system"]
         assert result["solver"] == "simpleFoam"
+
+    def test_compact_answer_comes_back_in_the_usual_form(self):
+        from app.llm import analyze_cfd_problem
+        answer = {"solver": "interFoam", "known_numbers": [{"name": "t_ref", "value": 300}],      # capitals may differ
+                  "boundary_conditions": [{"patch_name": "inlet", "type": "patch", "values": {
+                      "U": [1, 0, 0], "known_numbers": [{"name": "alpha.water", "value": 1}]}},
+                      {"patch_name": "walls", "type": "wall", "values": {"U": [], "known_numbers": []}}],
+                  "geometry_params": {"known_numbers": [{"name": "x_water", "value": 0.25}]},
+                  "shapes": [{"length": 5, "height": 2, "obstacles": [
+                      {"shape": "circle", "center": [1, 1], "vertices": [], "known_numbers": [{"name": "radius", "value": 0.1}]}]}]}
+        with patch("app.llm.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.beta.messages.create.return_value = self._message(json.dumps(answer))
+            a = analyze_cfd_problem("x", backend="claude", api_key="sk-test")
+        assert a["T_ref"] == 300 and a["Re"] is None
+        assert a["boundary_conditions"][0]["values"] == {"U": [1, 0, 0], "p": None, "T": None, "alpha.water": 1}
+        assert a["boundary_conditions"][1]["values"]["U"] is None
+        assert a["geometry_params"]["x_water"] == 0.25 and a["geometry_params"]["chord"] is None
+        assert a["shapes"]["obstacles"] == [{"shape": "circle", "center": [1, 1], "width": None, "height": None,
+                                             "radius": 0.1, "angle_deg": None, "vertices": None}]
+
+    def test_small_schemas_are_sent_to_claude_unchanged(self):
+        from app.agent import FIX_SCHEMA
+        from app.llm import ask_json
+        with patch("app.llm.anthropic.Anthropic") as mock_cls:
+            mock_cls.return_value.beta.messages.create.return_value = self._message('{"file": "x"}')
+            assert ask_json("s", "u", FIX_SCHEMA, api_key="sk") == {"file": "x"}
+            kwargs = mock_cls.return_value.beta.messages.create.call_args.kwargs
+        assert kwargs["output_config"]["format"]["schema"] == FIX_SCHEMA and kwargs["system"] == "s"
 
     def test_other_models_use_ga_endpoint_without_fallbacks(self):
         from app.llm import analyze_cfd_problem
@@ -343,6 +372,15 @@ class TestAnalysisSchema:
         for obj in self._walk(ANALYSIS_SCHEMA):
             assert obj["additionalProperties"] is False
             assert set(obj["required"]) == set(obj["properties"])
+
+    def test_claude_form_has_no_alternatives_and_stays_strict(self):
+        """Claude up to 5.5 refuses more than 16 fields with alternatives; the analysis has 36."""
+        from app.schema import ANALYSIS_SCHEMA, MAX_ALTERNATIVES, alternatives, compact
+        assert alternatives(ANALYSIS_SCHEMA) > MAX_ALTERNATIVES
+        claude = compact(ANALYSIS_SCHEMA)
+        assert alternatives(claude) == 0
+        for obj in self._walk(claude):
+            assert obj["additionalProperties"] is False and set(obj["required"]) == set(obj["properties"])
 
     def test_no_unsupported_numeric_constraints(self):
         from app.schema import ANALYSIS_SCHEMA

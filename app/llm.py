@@ -29,7 +29,7 @@ import time
 import anthropic
 import requests
 
-from app.schema import ANALYSIS_SCHEMA
+from app.schema import ANALYSIS_SCHEMA, COMPACT_NOTE, MAX_ALTERNATIVES, alternatives, compact, expand
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Configuration
@@ -205,23 +205,26 @@ def _analyze_claude(user_description: str, model: str, api_key: str | None,
                     system: str = _SYSTEM_PROMPT, schema: dict = ANALYSIS_SCHEMA) -> dict:
     """Run the analysis via the Claude API with a JSON-schema-constrained response."""
     client = _claude_client(api_key)
+    too_many = alternatives(schema) > MAX_ALTERNATIVES
+    sent = compact(schema) if too_many else schema
     try:
         message = _claude_create(
             client, model,
             effort="medium",
             max_tokens=16000,
-            system=system,
+            system=system + COMPACT_NOTE if too_many else system,
             messages=[{"role": "user", "content": user_description}],
-            output_config={"format": {"type": "json_schema", "schema": schema}},
+            output_config={"format": {"type": "json_schema", "schema": sent}},
         )
     except anthropic.APIError as exc:
         raise RuntimeError(f"Anthropic API error: {exc}") from exc
 
     _check_stop_reason(message)
     try:
-        return _extract_json(_response_text(message))
+        answer = _extract_json(_response_text(message))
     except json.JSONDecodeError as exc:
         raise ValueError(f"Claude returned invalid JSON: {exc}") from exc
+    return expand(answer, schema) if too_many else answer
 
 
 # ─────────────────────────────────────────────────────────────────────────────
