@@ -37,7 +37,8 @@ class Segment:
 class Frame:
     """The fields of one written time directory, kept because OpenFOAM purges old ones."""
     time: float
-    fields: dict[str, np.ndarray]
+    fields: dict[str, np.ndarray]                # of every cell; of a 3-D mesh, only of the cells on the cut
+    idle: frozenset[str] = frozenset()           # velocity components that are ~0 in the whole mesh
 
 
 _FRAME_FIELDS = ("U", "p", "p_rgh", "T", "alpha.water", "k")
@@ -85,10 +86,11 @@ class RunJob:
         self._t0 = time.time()
         self._t1: float | None = None
         self.frames: list[Frame] = []    # flow snapshots of the current attempt (2-D OpenFOAM cases)
-        self.flow_mesh = None            # (polygons, owning cell per polygon) of the 2-D mesh
-        self.flow_note: str | None = None  # why there is no flow view, if so
+        self.flow_mesh = None            # (polygons, owning cell per polygon) of the 2-D mesh or of the cut
+        self.flow_cut = None             # 3-D: the plane shown (app.postprocess.cut.Cut)
+        self.flow_note: str | None = None  # 3-D: which plane is shown, or why there is no flow view
         self._frames_done = threading.Event()
-        self._idle_at: tuple = (None, frozenset())   # (time, idle velocity components) last worked out
+        self._idle_end: frozenset[str] | None = None   # idle velocity components at the end, without snapshots
         if code == "openfoam":
             self.application, self.transient, self.end = _controls(self.case_dir)
             self._tail = LogTail(self.case_dir / f"log.{self.application}")
@@ -140,7 +142,7 @@ class RunJob:
                 self.segments.append(Segment(self._tail.steps, fix))
                 self._tail = LogTail(self.case_dir / f"log.{self.application}")
                 if att is not None:                 # a new attempt follows: new mesh, new fields
-                    self.frames, self.flow_mesh, self._seen = [], None, set()
+                    self.frames, self.flow_mesh, self.flow_cut, self._seen = [], None, None, set()
 
         llm = self.llm or {}
         watcher = threading.Thread(target=self._watch_frames, daemon=True)
@@ -194,21 +196,17 @@ class RunJob:
             return frozenset()
         with self._lock:
             last = self.frames[-1] if self.frames else None
-        if last is None and self.running:
+        if last is not None:
+            return last.idle
+        if self.running:
             return frozenset()
-        key = last.time if last else "end"
-        if self._idle_at[0] != key:
+        if self._idle_end is None:                  # no flow snapshots: read the final fields once
             try:
-                if last:
-                    U = last.fields["U"]
-                else:                               # 3-D: no flow snapshots, so read the final fields
-                    case = FoamCase(self.case_dir)
-                    U = case.field("U", case.times()[-1])
-                idle = frozenset(idle_components(U))
+                case = FoamCase(self.case_dir)
+                self._idle_end = frozenset(idle_components(case.field("U", case.times()[-1])))
             except Exception:                       # nothing written, or a uniform field
-                idle = frozenset()
-            self._idle_at = (key, idle)
-        return self._idle_at[1]
+                self._idle_end = frozenset()
+        return self._idle_end
 
     # ── flow snapshots (OpenFOAM) ──
     def _watch_frames(self) -> None:
@@ -219,18 +217,11 @@ class RunJob:
 
     def _capture_frames(self) -> None:
         from app.postprocess import FoamCase
+        from app.postprocess.cut import cut
         from app.postprocess.render import front_polygons
+        from app.review import idle_components
         try:
             case = FoamCase(self.case_dir)
-            if self.flow_mesh is None:
-                if not (self.case_dir / "constant" / "polyMesh" / "owner").exists():
-                    return
-                try:
-                    self.flow_mesh = front_polygons(case)
-                except ValueError:
-                    self.flow_note = "The flow view draws 2-D cases only; this mesh is 3-D."
-                    self._frames_done.set()
-                    return
             for name in case.times():
                 if name in self._seen or float(name) == 0:
                     continue
@@ -238,15 +229,29 @@ class RunJob:
                 u = d / "U"
                 if not u.exists() or not u.read_bytes()[-200:].rstrip().endswith(b"//"):
                     continue                        # still being written
-                fields = {}
+                if self.flow_mesh is None:          # only now: snappyHexMesh replaces the first mesh
+                    try:
+                        self.flow_mesh = front_polygons(case)
+                    except ValueError:              # a 3-D mesh: show the plane through its inlets and outlets
+                        try:
+                            c = cut(case)
+                        except ValueError:
+                            self.flow_note = "No flow picture is available for this mesh."
+                            self._frames_done.set()
+                            return
+                        self.flow_cut, self.flow_note = c, c.text
+                        self.flow_mesh = (c.polygons, np.arange(len(c.cells)))
+                fields, idle = {}, frozenset()
                 for f in _FRAME_FIELDS:
                     if (d / f).exists():
                         v = case.field(f, name)
                         if np.ndim(v) and len(v) == case.n_cells:
-                            fields[f] = np.asarray(v, dtype=np.float32)
+                            if f == "U":
+                                idle = frozenset(idle_components(v))
+                            fields[f] = np.asarray(v if self.flow_cut is None else v[self.flow_cut.cells], dtype=np.float32)
                 self._seen.add(name)
                 with self._lock:
-                    self.frames.append(Frame(float(name), fields))
+                    self.frames.append(Frame(float(name), fields, idle))
                     self.frames.sort(key=lambda fr: fr.time)
                     if len(self.frames) > _MAX_FRAMES:        # keep the run's whole span, coarser
                         self.frames = self.frames[::2] + ([self.frames[-1]] if len(self.frames) % 2 == 0 else [])
@@ -254,7 +259,7 @@ class RunJob:
             return
 
     def flow(self) -> tuple[object, list[Frame], str | None]:
-        """2-D mesh polygons, the frames captured so far, and why there are none (if so)."""
+        """Mesh polygons, the frames captured so far, and a note (the plane shown, or why there are none)."""
         with self._lock:
             return self.flow_mesh, list(self.frames), self.flow_note
 

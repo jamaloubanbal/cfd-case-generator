@@ -245,7 +245,7 @@ def _show_review(case_dir: Path, quick: bool, review_fn=None) -> None:
 
 
 def _show_field(case_dir: Path) -> None:
-    """Velocity magnitude of the latest result, drawn cell by cell (2-D cases)."""
+    """Velocity magnitude of the latest result, drawn cell by cell (3-D: on a plane cut)."""
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -253,18 +253,28 @@ def _show_field(case_dir: Path) -> None:
         import numpy as np
 
         from app.postprocess import FoamCase
-        from app.postprocess.render import plot_cells
+        from app.postprocess.cut import cut
+        from app.postprocess.render import front_polygons, plot_cells
 
         case = FoamCase(case_dir)
         t = case.latest_time()
         U = case.field("U", t)
-        fig, ax = plt.subplots(figsize=(9, 3.6))
-        plot_cells(ax, case, np.linalg.norm(U, axis=1), cmap="viridis", label="|U| [m/s]")
+        try:
+            plane, mesh = None, front_polygons(case)
+        except ValueError:                        # 3-D
+            plane = cut(case)
+            mesh = plane.polygons, plane.cells
+        w, h = np.ptp(np.vstack(mesh[0]), axis=0)
+        fig, ax = plt.subplots(figsize=(9, 3.6 if plane is None else min(max(9 * h / w, 3.6), 6)))
+        plot_cells(ax, case, np.linalg.norm(U, axis=1), cmap="viridis", label="|U| [m/s]", mesh=mesh)
         ax.set_title(f"Velocity magnitude at t = {float(t):g}", fontsize=10)
-        ax.set_xlabel("x [m]")
-        ax.set_ylabel("y [m]")
+        right, up = plane.axes if plane else (0, 1)
+        ax.set_xlabel(f"{'xyz'[right]} [m]")
+        ax.set_ylabel(f"{'xyz'[up]} [m]")
         fig.tight_layout()
         st.pyplot(fig)
         plt.close(fig)
-    except Exception as exc:                      # 3-D (STL) cases or missing matplotlib
+        if plane:
+            st.caption(plane.text)
+    except Exception as exc:                      # no result written, or missing matplotlib
         st.caption(f"Field picture not available for this case ({type(exc).__name__}).")

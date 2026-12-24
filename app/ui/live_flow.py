@@ -40,6 +40,7 @@ def _figure(mesh, values: np.ndarray, cmap: str, vmin: float, vmax: float, title
     ax = fig.add_subplot()
     coll = PolyCollection(polys, array=values[cells], cmap=cmap, edgecolors="face", linewidths=0.4)
     coll.set_clim(vmin, vmax)
+    coll.set_snap(False)                          # rounding to pixels leaves white lines between unequal cells
     ax.add_collection(coll)
     ax.set_xlim(allp[:, 0].min(), allp[:, 0].max())
     ax.set_ylim(allp[:, 1].min(), allp[:, 1].max())
@@ -103,12 +104,15 @@ def render_flow(job, live: bool) -> None:
     st.markdown("**Flow**")
     if note:
         st.caption(note)
+    if note and mesh is None:
         return
     if mesh is None or not frames:
         st.caption("The flow appears here when the solver writes its first result "
                    "(every `writeInterval` in system/controlDict).")
         return
-    available = [v for v, (f, _, _) in _VIEWS.items() if f in frames[-1].fields]
+    out_of_plane = job.flow_cut.normal if job.flow_cut else None
+    available = [v for v, (f, comp, _) in _VIEWS.items()
+                 if f in frames[-1].fields and (comp is None or comp != out_of_plane)]
     default = next((v for v in ("Water fraction", "Temperature", "Speed |U|") if v in available), available[0])
     if st.session_state.get("flow_view") not in available:
         st.session_state["flow_view"] = default

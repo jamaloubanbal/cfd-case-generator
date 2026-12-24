@@ -452,7 +452,8 @@ background and the live monitor refreshes every 1.5 s:
 - the maximum Courant number (transient runs) and the continuity error per step; for
   code_saturne, the inflow/outflow mass imbalance;
 - the agent's messages, and a *Stop* button that ends the solver and its child processes.
-- beside the residuals, the **flow** (2-D OpenFOAM cases): the latest result drawn cell by
+- beside the residuals, the **flow** (OpenFOAM cases; a 3-D mesh is shown on a plane cut through its
+  inlets and outlets, named under the picture): the latest result drawn cell by
   cell each time the solver writes one, as speed, cross-flow velocity (vortex shedding),
   pressure, temperature or water fraction (dam break). The fields of every write are kept as
   the run goes, since OpenFOAM purges old time directories, so after the run a slider replays
@@ -462,7 +463,7 @@ background and the live monitor refreshes every 1.5 s:
 The trend comes from a straight-line fit of the log of the largest residual over the last
 fifth of the steps (`app/live_run.py`, `assess`); a converging steady run also gets an
 estimate of the iterations left to 10⁻⁴. When the run ends, **Results** shows the agent report
-with diffs, the result review, the velocity field and a download of the case as run. Running
+with diffs, the result review, the velocity field (3-D: on the same cut) and a download of the case as run. Running
 needs the app to be started from a terminal where OpenFOAM is sourced. code_saturne writes its
 log every few steps (`listing_printing_frequency`) so the monitor can follow it; its
 `residuals.csv` is only written at the end.

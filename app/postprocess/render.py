@@ -21,6 +21,9 @@ def front_polygons(case: FoamCase) -> tuple[list[np.ndarray], np.ndarray]:
     planes = [n for n, b in case.boundary.items() if b["type"] in ("empty", "wedge")]
     if not planes:
         raise ValueError("not a 2-D case (no empty or wedge patch)")
+    from .cut import flat_axis
+    if flat_axis(case) in (0, 1) and not any(case.boundary[n]["type"] == "wedge" for n in planes):
+        raise ValueError("a 2-D case that does not lie in the x–y plane")          # ``cut`` shows it
     is_wedge = any(case.boundary[n]["type"] == "wedge" for n in planes)
     if is_wedge:
         planes = [min((n for n in planes if case.boundary[n]["type"] == "wedge"),
@@ -44,11 +47,13 @@ def front_polygons(case: FoamCase) -> tuple[list[np.ndarray], np.ndarray]:
 
 def plot_cells(ax, case: FoamCase, values: np.ndarray | None = None, *, cmap="viridis",
                edges: bool = False, edge_width: float = 0.15, vmin=None, vmax=None,
-               label: str | None = None):
-    """Draw the mesh (``values=None``) or a cell field on *ax*; returns the collection."""
+               label: str | None = None, mesh: tuple[list[np.ndarray], np.ndarray] | None = None):
+    """Draw the mesh (``values=None``) or a cell field on *ax*; returns the collection.
+
+    *mesh*: polygons and their cells, for a 3-D case (``cut``); default: the front of the 2-D mesh."""
     from matplotlib.collections import PolyCollection
 
-    polys, cells = front_polygons(case)
+    polys, cells = mesh or front_polygons(case)
     if values is None:
         coll = PolyCollection(polys, facecolors="white", edgecolors="0.25", linewidths=edge_width)
     else:
@@ -57,6 +62,8 @@ def plot_cells(ax, case: FoamCase, values: np.ndarray | None = None, *, cmap="vi
                               edgecolors="0.3" if edges else "face",
                               linewidths=edge_width if edges else 0.4)
         coll.set_clim(vmin, vmax)
+    if mesh:
+        coll.set_snap(False)                      # rounding to pixels leaves white lines between unequal cells
     ax.add_collection(coll)
     allp = np.vstack(polys)
     ax.set_xlim(allp[:, 0].min(), allp[:, 0].max())

@@ -4,7 +4,8 @@ The geometry of a case, drawn to scale from what the case itself will contain.
 Built-in geometries: the generator renders its ``blockMeshDict`` and the drawing reads the vertices, blocks,
 arcs and named boundaries from that text, so picture and case cannot disagree.  Obstacles described in words
 (``shapes_2d``): the validated layout that gmsh meshes.  STL files: their side view in the box built around
-them.  Imported meshes: the boundary faces of the mesh itself, with the roles chosen for them.
+them.  Imported meshes: the boundary faces of the mesh itself, with the roles chosen for them; a 3-D mesh is cut
+by a plane through its inlets and outlets.
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ class Boundary:
     role: str
     line: np.ndarray                       # points along it, in metres
     velocity: tuple[float, float] | None = None
+    outward: tuple[float, float] | None = None         # of an opening, where known: its name goes on that side
 
     @property
     def closed(self) -> bool:
@@ -234,13 +236,24 @@ def _stl(analysis: dict) -> Drawing | None:
 
 
 def _imported(mesh, roles: dict[str, str], analysis: dict) -> Drawing | None:
-    """Boundary faces seen along z: faces seen edge-on are lines, the front plane is the fluid."""
+    """Boundary faces seen along z: faces seen edge-on are lines, the front plane is the fluid.  3-D: a plane cut."""
     from app.generators.base import BaseCaseGenerator
+    from app.postprocess.cut import cut, flat_axis
     from app.postprocess.foam import FoamCase
     case = FoamCase(mesh.poly_mesh.parent.parent)
     size = float(np.ptp(case.points[:, :2], axis=0).max())
     speed_in = BaseCaseGenerator._get_inlet_speed(analysis.get("boundary_conditions") or [])
     fluid, out, seen = [], [], {p.name: p for p in mesh.patches}
+    if flat_axis(case) != 2:
+        openings = [n for n in case.boundary if roles.get(n) in ("inlet", "outlet")]
+        c = cut(case, openings)
+        for name, pieces in c.edges.items():
+            role, n = roles.get(name, "wall"), np.asarray(seen[name].normal if name in seen else (0, 0, 0))[list(c.axes)]
+            line = np.concatenate([pieces, np.full((len(pieces), 1, 2), np.nan)], axis=1).reshape(-1, 2)[:-1]
+            out.append(Boundary(name, role, line, tuple(-n * speed_in) if role == "inlet" and speed_in and n.any() else None,
+                                tuple(n) if name in openings else None))
+        hidden = [n for n in openings if n not in c.edges]
+        return Drawing(c.polygons, out, caption=c.text + (f" Not on this cut: {', '.join(hidden)}." if hidden else ""))
     for name in case.boundary:
         sl, segments = case.patch_faces(name), []
         for f in case.faces[sl]:
@@ -285,7 +298,7 @@ def drawing(analysis: dict, mesh=None, roles: dict[str, str] | None = None) -> D
             xs, hs = float(ctx["xs"]), float(ctx["Hs"])
             d.lengths.append((xs, 0, xs, hs, f"step {length(hs)}"))
     if d:
-        d.caption = _CAPTIONS.get(geometry, "")
+        d.caption = d.caption or _CAPTIONS.get(geometry, "")
     return d
 
 
@@ -321,6 +334,21 @@ def _ends(b: Boundary) -> np.ndarray:
     q = b.line
     if np.isnan(q).any():                                  # loose faces of an imported mesh: their overall extent
         lo, hi = np.nanmin(q, 0), np.nanmax(q, 0)
+        p = q[~np.isnan(q[:, 0])]
+        first = p[np.argmax(((p - p.mean(0)) ** 2).sum(1))]
+        last = p[np.argmax(((p - first) ** 2).sum(1))]
+        run = last - first
+        if np.abs((p - first) @ [-run[1], run[0]]).max() < 1e-3 * (run @ run):               # a straight, maybe oblique, opening
+            return np.array([first, last])
+        # a wall that turns: the side of its box along which most of it runs, the bottom one if equal
+        a, b = q[::3], q[1::3]
+        run, near = np.linalg.norm(b - a, axis=1), .02 * (hi - lo).max()
+        sides = [(1, lo[1]), (1, hi[1]), (0, lo[0]), (0, hi[0])]
+        on = [(np.abs(a[:, k] - v) < near) & (np.abs(b[:, k] - v) < near) for k, v in sides]
+        best = int(np.argmax([round(run[m].sum() / run.sum(), 2) for m in on]))
+        if on[best].any():
+            p = np.concatenate([a[on[best]], b[on[best]]])
+            return np.array([p.min(0), p.max(0)])
         return np.array([lo, hi]) if np.ptp([lo, hi], axis=0).min() < 1e-6 * max(hi - lo) else np.array([lo, [hi[0], lo[1]]])
     i = int(np.argmax(np.linalg.norm(np.diff(q, axis=0), axis=1)))
     return q[i:i + 2]
@@ -418,7 +446,7 @@ def figure(d: Drawing, dark: bool = False, width: float = 9.0):
             name = _MEANING["axis"]
         col = dict(txt, color=c[_STYLE.get(b.role, _STYLE["wall"])[0]] if b.role in ("inlet", "outlet", "hot_wall", "cold_wall") else c["ink"])
         if run[0] >= run[1]:
-            top = mid[1] > (Y0 + Y1) / 2
+            top = b.outward[1] > 0 if b.outward else mid[1] > (Y0 + Y1) / 2
             if (b.name, top) in done or (b.name, not top) in done and b.role == "wall" and b.name == "walls":
                 continue
             done.add((b.name, top))
@@ -427,7 +455,7 @@ def figure(d: Drawing, dark: bool = False, width: float = 9.0):
                 continue
             ax.text(mid[0], mid[1] + (.09 if top else -.09) * u, name.replace("\n", "  "), ha="center", va="bottom" if top else "top", **col)
         else:
-            left = mid[0] < (X0 + X1) / 2
+            left = b.outward[0] < 0 if b.outward else mid[0] < (X0 + X1) / 2
             if (b.name, left) in done or b.name == "walls":
                 continue
             done.add((b.name, left))

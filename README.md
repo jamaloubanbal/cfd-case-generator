@@ -62,7 +62,7 @@ or two on the shared server, larger ones are better run locally).
   plots the residuals every 1.5 s, says whether they are converging, stalled or diverging,
   estimates the time left, plots the Courant number, the continuity error or the mass
   imbalance, and marks each restart of the repair agent with the fix it applied. Beside it,
-  the flow field (2-D cases) is redrawn at each write and can be replayed afterwards. A run
+  the flow field (a plane cut in 3-D) is redrawn at each write and can be replayed afterwards. A run
   can be stopped from the page, and a page reload reconnects to it (the run's link stays valid
   for 12 hours). The same charts analyse any uploaded solver log.
 - **Two CFD codes:** besides OpenFOAM, a SALOME mesh can be solved with EDF's
