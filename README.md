@@ -15,8 +15,8 @@ or two on the shared server, larger ones are better run locally).
 <p align="center">
   <img src="docs/screenshots/demo.gif" alt="Web app demo: a description of water flowing past a diamond and a cylinder is analysed, drawn to scale, generated, run live in OpenFOAM and reviewed as trustworthy" width="900"><br>
   <em>"Water at 5 mm/s in a 50 cm long channel flows past a 2 cm diamond and a 2 cm cylinder… Re = 100"
-  → analysis, geometry drawn to scale → gmsh mesh and OpenFOAM run, watched live → automatic review:
-  <b>trustworthy</b> (the run took 4 min 46 s; it is sped up about 25 times here)</em>
+  → geometry drawn to scale, analysis, mesh and physics checks → OpenFOAM run, watched live → automatic review:
+  <b>trustworthy</b> (the run took 5 min 4 s; it is sped up about 25 times here)</em>
 </p>
 
 ## Results at a glance
