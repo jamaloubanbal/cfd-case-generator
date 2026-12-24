@@ -347,6 +347,10 @@ def _check_resolution(mp: dict, Re) -> dict:
                   real["note"] or "The number of cells is known once the mesh is made.")
     ncells = real["cells"] if real else nx * ny
     label  = f"{'' if real else '~'}{ncells:,} cells (2-D)"
+    if real and real["tool"] == "gmsh":
+        from app.shapes import MAX_CELLS
+        if ncells > MAX_CELLS:
+            return _r("error", label, f"More than the {MAX_CELLS:,} cells allowed here: lower the mesh refinement factor.")
 
     if Re is not None and not (real and real["tool"] == "gmsh"):       # gmsh sizes its wall cells itself
         Re_f = float(Re)

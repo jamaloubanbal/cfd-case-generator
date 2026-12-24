@@ -699,7 +699,8 @@ tests_extended/             # extended tests, run manually
   wall functions; no LES/DES and no low-Re wall resolution. The channel, pipe, cylinder,
   rectangular obstacle (all four faces) and gmsh obstacle meshes size their wall cells for the
   wall-function target; at very high Re the other geometries' first cell can exceed y⁺ ≈ 300
-  (the y⁺ check reports this; increase the mesh refinement). The thin wall cells limit the
+  (the y⁺ check reports this; increase the mesh refinement: the factor in "Adjust Parameters" divides the
+  cell sizes, but never makes the wall cells of a pipe or an obstacle smaller than the wall functions need). The thin wall cells limit the
   time step of transient runs (Courant ≤ 0.8 for time accuracy), so long transient RANS runs
   at high Re take hours on a laptop. (Allowing Courant 5 with PIMPLE outer passes was tried
   and reverted: the result reviewer rightly flags Co > 1 as poor time accuracy.)

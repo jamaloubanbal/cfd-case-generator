@@ -150,9 +150,13 @@ def _mesh_inputs(defs: dict) -> None:
                             value=float(defs["domain_y"]), format="%.4g", key=_k("pe_domain_y"))
     else:
         st.caption(
-            f"This geometry is a multi-block mesh sized from its geometry parameters "
+            f"This geometry's mesh is sized from its own dimensions "
             f"({defs['domain_x']:.4g} m × {defs['domain_y']:.4g} m). Use the refinement factor "
-            "to scale the cell count of every block."
+            "to make the cells smaller or larger."
+            + {"pipe": " At low turbulent Reynolds numbers the turbulence model fixes the cell size at the wall: "
+                       "the factor then only changes the cells along the pipe.",
+               "shapes_2d": " In turbulent flow the cells at the walls keep the size the turbulence model needs."
+               }.get(defs["geometry_type"], "")
         )
         st.slider("Mesh refinement factor", min_value=MIN_REFINEMENT, max_value=MAX_REFINEMENT,
                   value=float(defs.get("mesh_refinement", 1.0)), step=0.25, key=_k("pe_mesh_refinement"),

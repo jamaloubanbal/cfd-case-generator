@@ -13,7 +13,8 @@ def render_mesh(slot, working: dict) -> None:
     """Fill *slot* with the mesh the case will really have, after the edits of the parameter editor."""
     from app.mesh_info import real_mesh
     try:
-        m = real_mesh(working)
+        with slot, st.spinner("Counting the cells of the mesh…"):
+            m = real_mesh(working)
     except Exception:                     # shown when the case is generated; the summary must stay visible
         slot.caption("The mesh is described once the case is generated.")
         return

@@ -450,6 +450,15 @@ MIN_REFINEMENT: float = 0.5
 MAX_REFINEMENT: float = 4.0
 
 
+def mesh_refinement(analysis: dict) -> float:
+    """The refinement factor of *analysis*, kept within the allowed range (1 when missing or invalid)."""
+    try:
+        refine = float((analysis.get("suggested_mesh") or {}).get("refinement") or 1.0)
+    except (TypeError, ValueError):
+        refine = 1.0
+    return min(max(refine, MIN_REFINEMENT), MAX_REFINEMENT)
+
+
 class BaseCaseGenerator(ABC):
     def __init_subclass__(cls, **kwargs):
         """Every generator meshes a "shapes_2d" geometry first (gmsh, app/shapes.py) and then
@@ -780,11 +789,7 @@ class BaseCaseGenerator(ABC):
             ny = _positive("ny", int, ny)
             ctx["_ny_user"] = mesh.get("ny") is not None
 
-        try:
-            refine = float(mesh.get("refinement") or 1.0)
-        except (TypeError, ValueError):
-            refine = 1.0
-        refine = min(max(refine, MIN_REFINEMENT), MAX_REFINEMENT)
+        refine = mesh_refinement(analysis)
         if geometry_type in ("stl_import", "imported_mesh"):
             refine = 1.0
         ctx["_refine"] = refine
@@ -1108,10 +1113,14 @@ class BaseCaseGenerator(ABC):
             # The generic sizing gave aspect ratios ~20, which made the GAMG
             # pressure solver need hundreds of sweeps per iteration.
             f = float(ctx.get("_refine", 1.0))
-            ny = max(10, round(30 * f))
-            if math.isfinite(y1) and y1 * ny > pipe_r:     # low Re: coarser, so y⁺ reaches the target
-                ny = max(6, int(pipe_r / y1))
-            nx = max(20, min(round(pipe_l / (4.0 * pipe_r / ny)), round(2000 * f)))
+            def radial(n: int) -> int:                     # low Re: coarser, so y⁺ reaches the target
+                return max(6, int(pipe_r / y1)) if math.isfinite(y1) and y1 * n > pipe_r else n
+
+            ny_wanted = max(10, round(30 * f))
+            ny = radial(ny_wanted)
+            # where the wall cells fix the radial count, the factor still refines along the pipe
+            n_axial = ny if ny == ny_wanted else radial(30) * f
+            nx = max(20, min(round(pipe_l * n_axial / (4.0 * pipe_r)), round(2000 * f)))
             dz = round(2.0 * pipe_r * _sin_half, 8)
 
             pipe_grad_ceil = _ceil_grading_str(pipe_r, ny, y1)

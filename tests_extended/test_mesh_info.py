@@ -52,3 +52,40 @@ def test_stl_mesh_says_what_is_known():
     a.update(geometry_type="stl_import", _stl_name="body", _stl_bbox=(0, 1, 0, 1, 0, 1))
     m = real_mesh(a)
     assert m["cells"] is None and "background cells" in m["note"] and m["domain"].count("×") == 2
+
+
+def _refined(a: dict, factor: float) -> dict:
+    from app.editor import apply_overrides
+    return apply_overrides(a, {"mesh_refinement": factor})
+
+
+@pytest.mark.skipif(not shutil.which("gmsh"), reason="gmsh is not installed")
+def test_refinement_factor_acts_on_obstacle_meshes():
+    base, fine = real_mesh(DIAMOND)["cells"], real_mesh(_refined(DIAMOND, 2.0))["cells"]
+    assert 3.5 * base < fine < 4.5 * base
+
+
+def test_refinement_keeps_the_wall_cells_of_the_turbulence_model():
+    spec, _ = shapes.validate(DIAMOND["shapes"])
+    _, near = shapes.cell_sizes(spec)
+    assert shapes.cell_sizes(spec, refinement=4.0, wall_y1=near / 2)[1] == pytest.approx(near / 2)
+    assert shapes.cell_sizes(spec, refinement=4.0)[1] == pytest.approx(near / 4)
+
+
+def test_too_fine_an_obstacle_mesh_is_refused_before_meshing(monkeypatch):
+    monkeypatch.setattr(shapes, "count_cells", lambda a: shapes.MAX_CELLS + 1)
+    monkeypatch.setattr(shapes, "mesh", lambda *a, **k: pytest.fail("meshed anyway"))
+    fine = _refined(DIAMOND, 4.0)
+    with pytest.raises(shapes.ShapeError, match="refinement factor"):
+        shapes.attach_mesh(fine)
+    assert any(c["level"] == "error" and "refinement factor" in c["detail"] for c in run_checks(fine))
+
+
+def test_refinement_factor_acts_along_a_pipe_whose_wall_cells_are_fixed():
+    a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+    a.update(geometry_type="pipe", turb_model="kEpsilon", Re=5000.0, characteristic_length=0.05,
+             characteristic_velocity=0.1, geometry_params={"pipe_radius": 0.025, "pipe_length": 2.0})
+    a["fluid"]["nu"] = 1e-6
+    next(b for b in a["boundary_conditions"] if b["patch_name"] == "inlet")["values"]["U"] = [0.1, 0, 0]
+    cells = [real_mesh(_refined(a, f))["cells"] for f in (0.5, 1.0, 2.0, 4.0)]
+    assert cells == [360, 720, 1440, 2880]

@@ -211,6 +211,7 @@ def defaults_from_analysis(analysis: dict) -> dict:
         "n_cores":              n_cores,
         "mesh_refinement":      float(mesh.get("refinement") or 1.0),
         "single_block":         summary["single_block"],
+        "geometry_type":        summary["geometry_type"],
         "snappy_refine_min":    int(geo_params.get("refine_min")    or 1),
         "snappy_refine_max":    int(geo_params.get("refine_max")    or 2),
         "snappy_feature_level": int(geo_params.get("feature_level") or 3),

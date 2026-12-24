@@ -181,15 +181,22 @@ def validate(spec: dict) -> tuple[dict, list[str]]:
     return {"length": L, "height": H, "obstacles": obs}, notes
 
 
-def cell_sizes(spec: dict, target_cells: int = 40_000) -> tuple[float, float]:
+def cell_sizes(spec: dict, target_cells: int = 40_000, refinement: float = 1.0,
+               wall_y1: float = float("inf")) -> tuple[float, float]:
     """(far-field size, size next to the obstacles): fine enough to resolve the smallest
-    obstacle with ~40 cells around it, coarse enough to stay near *target_cells*."""
+    obstacle with ~40 cells around it, coarse enough to stay near *target_cells*; both divided by
+    *refinement*, but cells at a wall are not refined below the height *wall_y1* of the wall functions."""
     L, H = spec["length"], spec["height"]
     smallest = min(_size(o) for o in spec["obstacles"])
     near = smallest * math.pi / 40
     far = max(near * 2, math.sqrt(2 * L * H / target_cells))     # triangles: ~2 per square
     far = min(far, H / 10)
-    return far, min(near, far)
+    near = min(near, far)
+    if refinement != 1.0:
+        floor = min(near, wall_y1) if math.isfinite(wall_y1) else 0.0
+        near = max(near / refinement, floor)
+        far = max(far / refinement, near)
+    return far, near
 
 
 BL_GROWTH = 1.2
@@ -272,14 +279,15 @@ def geo_text(spec: dict, far: float, near: float, thickness: float,
     return "\n".join(lines) + "\n"
 
 
-def mesh(spec: dict, work: Path, target_cells: int = 40_000, wall_y1: float = float("inf")):
+def mesh(spec: dict, work: Path, target_cells: int = 40_000, wall_y1: float = float("inf"),
+         refinement: float = 1.0):
     """Mesh the spec in *work*; return the ImportedMesh (app/mesh_import.py)."""
     from app.mesh_import import import_unv
 
     if not shutil.which("gmsh"):
         raise ShapeError("gmsh is not installed (apt install gmsh), so the geometry cannot be meshed")
     work.mkdir(parents=True, exist_ok=True)
-    far, near = cell_sizes(spec, target_cells)
+    far, near = cell_sizes(spec, target_cells, refinement, wall_y1)
     thickness = min(far, spec["height"] / 10)
     geo = work / "domain.geo"
     geo.write_text(geo_text(spec, far, near, thickness, boundary_layer(wall_y1, near)))
@@ -292,10 +300,14 @@ def mesh(spec: dict, work: Path, target_cells: int = 40_000, wall_y1: float = fl
     # gmsh writes the groups as dataset 2477; ideasUnvToFoam reads 2467 (same record layout)
     unv.write_text(unv.read_text().replace("\n  2477\n", "\n  2467\n"))
     m = import_unv(unv, "shapes")
-    if m.n_cells > MAX_CELLS:
-        raise ShapeError(f"the mesh has {m.n_cells:,} cells (limit {MAX_CELLS:,}); enlarge the obstacles "
-                         "or shrink the channel")
+    _check_size(m.n_cells)
     return m
+
+
+def _check_size(cells: int) -> None:
+    if cells > MAX_CELLS:
+        raise ShapeError(f"the mesh has {cells:,} cells (limit {MAX_CELLS:,}); lower the mesh refinement "
+                         "factor, enlarge the obstacles or shrink the channel")
 
 
 def wall_height(analysis: dict) -> float:
@@ -305,14 +317,19 @@ def wall_height(analysis: dict) -> float:
                     float((analysis.get("fluid") or {}).get("nu") or 0.0), analysis.get("turb_model", "laminar"))
 
 
+def _refinement(analysis: dict) -> float:
+    from app.generators.base import mesh_refinement
+    return mesh_refinement(analysis)
+
+
 def count_cells(analysis: dict) -> int | None:
     """Cells the mesh of ``analysis["shapes"]`` will have: the flow plane is meshed with the same script (the case
     is one layer of it).  None when gmsh is missing or fails."""
     try:
         spec, _ = validate(analysis.get("shapes"))
-        far, near = cell_sizes(spec)
-        return _count_plane(geo_text(spec, far, near, min(far, spec["height"] / 10),
-                                     boundary_layer(wall_height(analysis), near)))
+        y1 = wall_height(analysis)
+        far, near = cell_sizes(spec, refinement=_refinement(analysis), wall_y1=y1)
+        return _count_plane(geo_text(spec, far, near, min(far, spec["height"] / 10), boundary_layer(y1, near)))
     except (ShapeError, OSError, subprocess.SubprocessError):
         return None
 
@@ -337,6 +354,8 @@ def attach_mesh(analysis: dict):
     from app.mesh_import import apply_roles, attach, check_roles, heuristic_roles
 
     spec, _ = validate(analysis.get("shapes"))
+    if _refinement(analysis) > 1:                    # refuse at once, not after minutes of meshing
+        _check_size(count_cells(analysis) or 0)
     work = Path(tempfile.mkdtemp(prefix="cfdgen_shapes_"))
     dirs = [work]
 
@@ -345,7 +364,7 @@ def attach_mesh(analysis: dict):
             shutil.rmtree(d, ignore_errors=True)
 
     try:
-        m = mesh(spec, work, wall_y1=wall_height(analysis))
+        m = mesh(spec, work, wall_y1=wall_height(analysis), refinement=_refinement(analysis))
         dirs.append(m.poly_mesh.parent.parent)
         roles = heuristic_roles(m.patches)           # the group names are ours: inlet, outlet, ...
         problems = check_roles(roles, analysis["solver"])
