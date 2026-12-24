@@ -93,7 +93,7 @@ flowchart LR
      Sutherland's viscosity law when the description asks for it
    - for single-box meshes, the domain follows the geometry's dimensions and cell counts
      written in the description ("80 × 200 cells") are used
-   - what the case cannot represent (a geometry feature, a viscosity law, LES, a transient
+   - what the case cannot represent (a geometry feature, an extra inlet or outlet, a viscosity law, LES, a transient
      request on a steady solver) is listed in red before the run, which then needs a
      confirmation
    - geometry that does not fit its domain

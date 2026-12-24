@@ -558,6 +558,7 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
         out.append(f"**Turbulence:** LES and DNS are not supported; the case uses "
                    f"{a.get('turb_model', 'a RANS model')}.")
     out += _scope_mismatches(a, text, own_mesh)
+    out += _extra_openings(a, text)
     out += _speed_and_reynolds_disagree(a, text)
     steady = a.get("solver") in ("buoyantSimpleFoam", "rhoSimpleFoam", "simpleFoam")
     if steady and _TRANSIENT_WORDS.search(text):
@@ -596,6 +597,40 @@ _NO_OBSTACLE = ("channel", "cavity", "dambreak", "pipe", "flat_plate", "plume", 
 _DUCT_WORDS = re.compile(r"\b(bends?|elbows?|bent|curved (?:duct|pipe|channel)|venturi|diffuser|"
                          r"contraction)\b", re.I)
 _TUTORIAL_GEOMETRY = re.compile(r"\b(standard|tutorial|original)\b[^.]{0,60}\b(geometry|mesh)\b", re.I)
+
+
+# More openings than the geometry has.  The words decide: small models often invent a second inlet, so
+# the model's own list only counts when the text also has a flow entering at some other place.
+_NOT_A_QUANTITY = r"(?![- ]+(?:velocit|speed|temperature|pressure|condition|profile|angle|mach|flow rate|value|turbulen|length))"
+_EXTRA_OPENING = (r"\b(?:(?:second|2nd|another|additional|extra|secondary|third|3rd)\s+(?:[\w-]+\s+){0,2}?%(one)s\b|"
+                  r"(?:two|2|both|three|3|four|4|several|multiple)\s+(?:[\w-]+\s+){0,2}?%(one)ss\b|"
+                  r"also\s+(?:(?:is|as|has|have|acts?\s+as|be|used\s+as|with|add)\s+)?an?\s+(?:[\w-]+\s+)?%(one)s\b|"
+                  r"\ban?\s+%(one)s\s+(?:too|as\s+well)\b)") + _NOT_A_QUANTITY
+_EXTRA = {kind: re.compile(_EXTRA_OPENING % {"one": kind}, re.I) for kind in ("inlet", "outlet")}
+_THIRD_INLET = re.compile(r"\b(?:third|3rd|three|3|four|4)\s+(?:[\w-]+\s+){0,2}?inlets?\b" + _NOT_A_QUANTITY, re.I)
+_ENTERS_ELSEWHERE = re.compile(
+    r"\b(?:inlet|inflow|enter(?:s|ing)?|blow(?:s|n|ing)?|inject(?:s|ed|ing)?|comes? in|supplied)\b[^.;]*"
+    r"\b(?:below|bottom|floor|above|top|ceiling|roof|side)\b|"
+    r"\b(?:below|bottom|floor|above|top|ceiling|roof|side)\b[^.;]*\b(?:inlet|inflow|enters?|blown|injected|supplied)\b", re.I)
+
+
+def _extra_openings(a: dict, text: str) -> list[str]:
+    """Inlets or outlets asked for that the chosen geometry has no place for (they are left out)."""
+    from app.generators.base import GEOMETRY_PATCHES
+    geometry = a.get("geometry_type")
+    if geometry == "imported_mesh":                            # its groups are the user's own
+        return []
+    has = [p["role"] for p in GEOMETRY_PATCHES.get(geometry, GEOMETRY_PATCHES["channel"])].count("inlet")
+    named = sum(is_inlet_name(bc.get("patch_name")) for bc in a.get("boundary_conditions") or [])
+    asked = {"inlet": bool((_THIRD_INLET if has > 1 else _EXTRA["inlet"]).search(text)
+                           or (named > max(has, 1) and _ENTERS_ELSEWHERE.search(text))),
+             "outlet": bool(_EXTRA["outlet"].search(text))}
+    count = {"inlet": {0: "no inlet", 1: "one inlet"}.get(has, f"{has} inlets"), "outlet": "one outlet at most"}
+    return [f"**Extra {kind}:** the description asks for more {kind}s than the '{geometry}' geometry has "
+            f"({count[kind]}); the extra one is left out of the case. "
+            + ("For two streams that meet, describe a T-junction; otherwise mesh" if kind == "inlet" and has < 2 else "Mesh")
+            + " your domain in SALOME, with one group per opening, and import it."
+            for kind, extra in asked.items() if extra]
 
 
 def _scope_mismatches(a: dict, text: str, own_mesh: bool) -> list[str]:
