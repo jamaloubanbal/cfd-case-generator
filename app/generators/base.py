@@ -1233,6 +1233,12 @@ class BaseCaseGenerator(ABC):
             side = max(2, round(n_cells ** (1 / 3)))
             ctx.update(domain_x=round(x1 - x0, 6), domain_y=round(y1 - y0, 6), domain_z=round(z1 - z0, 6),
                        nx=side, ny=side, nz=side, _y1_actual=None)
+            # On the user's mesh, a smoother that copes with very flat wall cells (GaussSeidel needed
+            # hundreds of sweeps there), and no extra pressure solves when no cell is skewed: they
+            # only correct for skewness.  Meshes made from drawn shapes keep the usual settings.
+            ctx["own_mesh"] = "_shapes_geo" not in analysis
+            angle = analysis.get("_mesh_non_ortho")
+            ctx["orthogonal_mesh"] = ctx["own_mesh"] and angle is not None and angle < 1.0
 
         elif geometry_type == "stl_import":
             # ----------------------------------------------------------------

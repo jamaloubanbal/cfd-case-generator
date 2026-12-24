@@ -5,11 +5,15 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from app.agent import clean
-from app.mesh_import import ImportedMesh, Patch, apply_roles, attach, check_roles, heuristic_roles, import_unv
+from app.mesh_import import (
+    ImportedMesh, Patch, apply_roles, attach, check_roles, heuristic_roles, import_unv, max_non_orthogonality,
+)
 from scripts.make_sample_unv import write
 
 
@@ -71,6 +75,49 @@ def test_a_2d_mesh_with_both_sides_in_one_group_runs(tmp_path, group, role):
     control.write_text(re.sub(r"endTime\s+[\d.]+;", "endTime 3;", control.read_text()))
     run = subprocess.run(["simpleFoam", "-case", str(case)], capture_output=True, text=True, timeout=120)
     assert run.returncode == 0, run.stdout[-1500:] + run.stderr[-1500:]
+
+
+@pytest.mark.parametrize("solver, skewed", [("simpleFoam", 2), ("pimpleFoam", 1)])
+@pytest.mark.parametrize("angle, corrected", [(0.0, False), (0.9, False), (1.1, True), (40.0, True), (None, True)])
+def test_extra_pressure_solves_only_on_a_skewed_mesh(tmp_path, solver, skewed, angle, corrected):
+    from app.generators import GENERATORS
+    from tests.fixtures import PIMPLE_FOAM_ANALYSIS, SIMPLE_FOAM_ANALYSIS
+    (tmp_path / "mesh").mkdir()
+    mesh = _mesh(tmp_path / "mesh", _p("inlet"), _p("outlet"), _p("walls"))
+    mesh.non_ortho = angle
+    a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS if solver == "simpleFoam" else PIMPLE_FOAM_ANALYSIS)
+    GENERATORS[solver]().generate(attach(a, mesh, apply_roles(mesh, heuristic_roles(mesh.patches))), tmp_path / "case")
+    text = (tmp_path / "case/system/fvSolution").read_text()
+    assert int(re.search(r"nNonOrthogonalCorrectors (\d+);", text)[1]) == (skewed if corrected else 0)
+    assert re.search(r"smoother\s+DICGaussSeidel;", text)
+
+
+def test_the_built_in_geometries_keep_their_pressure_solver(tmp_path):
+    from app.generators import GENERATORS
+    from tests.fixtures import SIMPLE_FOAM_ANALYSIS
+    GENERATORS["simpleFoam"]().generate(copy.deepcopy(SIMPLE_FOAM_ANALYSIS), tmp_path)
+    text = (tmp_path / "system/fvSolution").read_text()
+    assert "nNonOrthogonalCorrectors 2;" in text and "DICGaussSeidel" not in text
+
+
+@pytest.mark.parametrize("shift, angle", [(0.0, 0.0), (0.5, 26.565)])
+def test_non_orthogonality_of_two_cells(shift, angle):
+    case = SimpleNamespace(neighbour=np.array([1]), owner=np.array([0, 0, 1]), face_areas=np.array([[2.0, 0, 0]] * 3),
+                           cell_centres=np.array([[0.0, 0, 0], [1.0, shift, 0]]))
+    assert max_non_orthogonality(case) == pytest.approx(angle, abs=1e-3)
+
+
+@pytest.mark.openfoam
+@pytest.mark.skipif(not shutil.which("ideasUnvToFoam"), reason="OpenFOAM not found")
+@pytest.mark.parametrize("name", ["l_duct", "box_duct_salome"])
+def test_non_orthogonality_agrees_with_checkmesh(tmp_path, name):
+    from app.generators import GENERATORS
+    from tests.fixtures import SIMPLE_FOAM_ANALYSIS
+    mesh = import_unv(Path(__file__).parent.parent / f"examples/meshes/{name}.unv")
+    a = attach(copy.deepcopy(SIMPLE_FOAM_ANALYSIS), mesh, apply_roles(mesh, heuristic_roles(mesh.patches)))
+    GENERATORS["simpleFoam"]().generate(a, tmp_path / "case")
+    out = subprocess.run(["checkMesh", "-case", str(tmp_path / "case")], capture_output=True, text=True).stdout
+    assert mesh.non_ortho == pytest.approx(float(re.search(r"non-orthogonality Max: (\S+)", out)[1]), abs=0.5)
 
 
 def test_agent_clean_keeps_an_imported_mesh(tmp_path: Path):

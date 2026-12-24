@@ -21,7 +21,7 @@ solvers
         solver          GAMG;
         tolerance       1e-08;
         relTol          0.01;
-        smoother        GaussSeidel;
+        smoother        {{ 'DICGaussSeidel' if own_mesh | default(false) else 'GaussSeidel' }};
     }
 
     pFinal
@@ -98,7 +98,7 @@ PIMPLE
     // 2 outer passes doubled the cost per step without changing the Strouhal number.
     nOuterCorrectors    1;
     nCorrectors         2;
-    nNonOrthogonalCorrectors 1;
+    nNonOrthogonalCorrectors {{ 0 if orthogonal_mesh | default(false) else 1 }};
     pRefCell        0;
     pRefValue       0;
     residualControl

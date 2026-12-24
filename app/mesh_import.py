@@ -64,6 +64,18 @@ class ImportedMesh:
     n_cells: int
     bbox: tuple[float, float, float, float, float, float]
     notes: list[str] = field(default_factory=list)
+    non_ortho: float | None = None         # largest non-orthogonality, degrees (None: not measured)
+
+
+def max_non_orthogonality(case: FoamCase) -> float:
+    """Largest angle (degrees) between a face's normal and the line joining its two cell centres."""
+    nb = case.neighbour
+    if not nb.size:
+        return 0.0
+    d = case.cell_centres[nb] - case.cell_centres[case.owner[:nb.size]]
+    s = case.face_areas[:nb.size]
+    cos = np.einsum("ij,ij->i", d, s) / (np.linalg.norm(d, axis=1) * np.linalg.norm(s, axis=1))
+    return float(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0))).max())
 
 
 def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
@@ -104,7 +116,7 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
     bbox = (*pts.min(axis=0), *pts.max(axis=0))
     bbox = (bbox[0], bbox[3], bbox[1], bbox[4], bbox[2], bbox[5])
     return ImportedMesh(work / "constant" / "polyMesh", patches, case.n_cells,
-                        tuple(float(v) for v in bbox), notes)
+                        tuple(float(v) for v in bbox), notes, max_non_orthogonality(case))
 
 
 # ── Assigning boundary roles ─────────────────────────────────────────────────
@@ -230,5 +242,5 @@ def attach(analysis: dict, mesh: ImportedMesh, patches: list[dict]) -> dict:
         raise ValueError("Free-surface (interFoam) cases are not supported on imported meshes yet.")
     a = dict(analysis)
     a.update(geometry_type="imported_mesh", _mesh_dir=str(mesh.poly_mesh), _mesh_patches=patches,
-             _mesh_bbox=mesh.bbox, _mesh_cells=mesh.n_cells)
+             _mesh_bbox=mesh.bbox, _mesh_cells=mesh.n_cells, _mesh_non_ortho=mesh.non_ortho)
     return a

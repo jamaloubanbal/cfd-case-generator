@@ -202,7 +202,10 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
 4. **Inlet direction.** Each inlet blows along its inward normal, so ducts need not point
    along x.
 5. **Case and checks.** The case uses the imported mesh (`Allrun` skips `blockMesh`). Mesh
-   quality is checked by `checkMesh` when the case runs, not estimated beforehand.
+   quality is checked by `checkMesh` when the case runs, not estimated beforehand. If every
+   cell is square to its neighbours (non-orthogonality under 1°), the case skips the extra
+   pressure solves that only correct for skewed cells: same converged result, much faster.
+   The pressure solver also uses a smoother that copes with very flat wall cells.
 
 **Real SALOME export:** [`examples/meshes/box_duct_salome.unv`](../examples/meshes/box_duct_salome.unv)
 was produced by SALOME 9.16 itself: a NETGEN tetrahedral mesh of a box duct with groups
