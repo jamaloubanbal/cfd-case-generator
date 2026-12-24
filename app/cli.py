@@ -61,7 +61,7 @@ def _with_mesh(analysis: dict, args, description: str | None) -> dict:
         print(f"  {p.name:20s} {roles[p.name]:10s} {p.n_faces:>7,} faces")
     for n in mesh.notes + notes:
         print(f"  note: {n}")
-    problems = check_roles(roles, analysis["solver"])
+    problems = check_roles(roles, analysis["solver"], mesh)
     if problems:
         raise ValueError("boundary roles: " + "; ".join(problems) + " — fix them with --role GROUP=ROLE")
     return attach(analysis, mesh, apply_roles(mesh, roles)) | {"_unv": str(args.mesh)}

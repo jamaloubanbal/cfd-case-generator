@@ -367,7 +367,7 @@ def attach_mesh(analysis: dict):
         m = mesh(spec, work, wall_y1=wall_height(analysis), refinement=_refinement(analysis))
         dirs.append(m.poly_mesh.parent.parent)
         roles = heuristic_roles(m.patches)           # the group names are ours: inlet, outlet, ...
-        problems = check_roles(roles, analysis["solver"])
+        problems = check_roles(roles, analysis["solver"], m)
         if problems:
             raise ShapeError("; ".join(problems))
         a = attach(analysis, m, apply_roles(m, roles))

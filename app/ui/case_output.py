@@ -24,7 +24,7 @@ def generate_case_dir(working: dict, case_dir: Path, stl: dict | None = None) ->
         mesh, roles = st.session_state.get("imported_mesh"), st.session_state.get("mesh_roles")
         if mesh is None or roles is None:
             raise ValueError("The imported mesh is no longer loaded: upload it again and re-run the analysis.")
-        problems = check_roles(roles, analysis.get("solver", ""))
+        problems = check_roles(roles, analysis.get("solver", ""), mesh)
         if problems:
             raise ValueError("Boundary roles: " + "; ".join(problems) + ". Fix them in the role table.")
         analysis = attach(analysis, mesh, apply_roles(mesh, roles))

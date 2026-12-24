@@ -67,5 +67,5 @@ def render_role_editor(analysis: dict) -> None:
     st.session_state["mesh_roles"] = {r["Group"]: r["Role"] for r in edited}
     for n in st.session_state.get("mesh_role_notes", []):
         st.caption(f"ℹ️ {n}")
-    for problem in check_roles(st.session_state["mesh_roles"], analysis.get("solver", "")):
+    for problem in check_roles(st.session_state["mesh_roles"], analysis.get("solver", ""), mesh):
         st.warning(f"Boundary roles: {problem}.", icon="⚠️")

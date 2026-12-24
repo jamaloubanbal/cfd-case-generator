@@ -30,7 +30,8 @@ def _grid(box, n):
     return xs, ys, zs
 
 
-def build():
+def build(boxes=BOXES, sides: str | None = None):
+    """*sides*: put the faces normal to z in a group of this name (a 2-D mesh, one cell thick)."""
     nodes: dict[tuple, int] = {}
 
     def node(p):
@@ -40,7 +41,7 @@ def build():
         return nodes[key]
 
     hexes = []
-    for box, n in BOXES:
+    for box, n in boxes:
         xs, ys, zs = _grid(box, n)
         for i in range(len(xs) - 1):
             for j in range(len(ys) - 1):
@@ -59,12 +60,16 @@ def build():
             count.setdefault(frozenset(q), []).append(q)
     coords = {v: k for k, v in nodes.items()}
     groups = {"Entree": [], "Sortie": [], "Parois": []}
+    if sides:
+        groups[sides] = []
     for faces in count.values():
         if len(faces) != 1:
             continue
         q = faces[0]
         pts = [coords[i] for i in q]
-        if all(abs(p[0]) < 1e-9 for p in pts):
+        if sides and len({p[2] for p in pts}) == 1:
+            groups[sides].append(q)
+        elif all(abs(p[0]) < 1e-9 for p in pts):
             groups["Entree"].append(q)
         elif all(abs(p[1] - 1.0) < 1e-9 for p in pts):
             groups["Sortie"].append(q)
@@ -73,8 +78,8 @@ def build():
     return nodes, hexes, groups
 
 
-def write(path: Path) -> None:
-    nodes, hexes, groups = build()
+def write(path: Path, boxes=BOXES, sides: str | None = None) -> None:
+    nodes, hexes, groups = build(boxes, sides)
     L = ["    -1", "  2411"]
     for (x, y, z), nid in sorted(nodes.items(), key=lambda kv: kv[1]):
         L.append(f"{nid:10d}{1:10d}{1:10d}{11:10d}")

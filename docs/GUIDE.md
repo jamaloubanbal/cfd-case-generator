@@ -177,7 +177,7 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
    it: `inlet`, `outlet`, `walls`, `entree`, `paroi`, `farfield`, … Faces in no group end up
    in a `defaultFaces` patch.
 3. For a 2-D case, mesh a slab one cell thick and put its two flat sides in a group such as
-   `frontAndBack` (role *empty*).
+   `frontAndBack` (role *empty*), or each side in its own group.
 4. Export: *File → Export → UNV*.
 
 **In the app:**
@@ -197,7 +197,8 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
    from your description: `inlet`, `outlet`, `wall`, `symmetry`, `empty`, `hot_wall` or
    `cold_wall`. Without an LLM, a keyword heuristic (English and French) decides. Every
    difference between the two is reported.
-3. **Patch types.** These are set from the roles (`wall`, `symmetryPlane`, `empty`).
+3. **Patch types.** These are set from the roles (`wall`, `symmetryPlane`, `empty`; `symmetry`
+   when a symmetry group is not flat, e.g. several sides in one group).
 4. **Inlet direction.** Each inlet blows along its inward normal, so ducts need not point
    along x.
 5. **Case and checks.** The case uses the imported mesh (`Allrun` skips `blockMesh`). Mesh

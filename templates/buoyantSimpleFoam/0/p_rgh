@@ -38,7 +38,7 @@ boundaryField
         p0              uniform {{ p_ref }};
         value           uniform {{ p_ref }};
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}

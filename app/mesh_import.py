@@ -54,6 +54,7 @@ class Patch:
     area: float
     normal: tuple[float, float, float]     # mean outward unit normal
     role: str | None = None
+    planar: bool = True                    # every face has the same normal
 
 
 @dataclass
@@ -93,7 +94,9 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         area = float(np.linalg.norm(sf, axis=1).sum())
         mag = np.linalg.norm(total)
         normal = tuple(float(c) for c in (total / mag if mag > 1e-12 * max(area, 1e-30) else (0.0, 0.0, 0.0)))
-        patches.append(Patch(pname, b["nFaces"], area, normal))
+        n = sf / np.linalg.norm(sf, axis=1, keepdims=True)
+        planar = bool(len(n)) and bool((((n - n[0]) ** 2).sum(axis=1) < 1e-16).all())   # as symmetryPlane checks it
+        patches.append(Patch(pname, b["nFaces"], area, normal, planar=planar))
     notes = []
     if "defaultFaces" in case.boundary:
         notes.append("Some boundary faces belong to no SALOME group; they were put in 'defaultFaces'. "
@@ -183,8 +186,9 @@ def map_roles(patches: list[Patch], description: str = "", backend: str | None =
     return roles, notes
 
 
-def check_roles(roles: dict[str, str], solver: str) -> list[str]:
-    """Problems with a role assignment (empty list: usable)."""
+def check_roles(roles: dict[str, str], solver: str, mesh: ImportedMesh | None = None) -> list[str]:
+    """Problems with a role assignment (empty list: usable).  With *mesh*, also whether the 'empty'
+    groups (one or several) hold both flat sides of a mesh one cell thick."""
     values = list(roles.values())
     problems = []
     if solver == "buoyantSimpleFoam":
@@ -194,8 +198,10 @@ def check_roles(roles: dict[str, str], solver: str) -> list[str]:
         for need in ("inlet", "outlet"):
             if need not in values:
                 problems.append(f"no {need} patch")
-    if values.count("empty") == 1:
-        problems.append("'empty' needs both the front and the back plane")
+    if mesh is not None and "empty" in values:
+        sides, rest = divmod(sum(p.n_faces for p in mesh.patches if roles.get(p.name) == "empty"), mesh.n_cells)
+        if rest or sides not in (2, 4):                 # two faces per cell in 2-D, four in 1-D
+            problems.append("'empty' needs both flat sides, front and back, of a mesh one cell thick")
     return problems
 
 
@@ -208,6 +214,8 @@ def apply_roles(mesh: ImportedMesh, roles: dict[str, str]) -> list[dict]:
     for p in mesh.patches:
         role = roles.get(p.name, "wall")
         of_type = _OF_TYPE[role]
+        if role == "symmetry" and not p.planar:          # e.g. both sides in one group: symmetryPlane would stop
+            of_type = "symmetry"
         text = re.sub(rf"(\n\s*{re.escape(p.name)}\s*\{{[^}}]*?\btype\s+)\w+;", rf"\g<1>{of_type};", text)
         text = re.sub(rf"(\n\s*{re.escape(p.name)}\s*\{{[^}}]*?)\n\s*inGroups[^;]*;", r"\1", text)
         out.append({"name": p.name, "of_type": of_type, "role": _MACRO_ROLE.get(role, role),

@@ -57,7 +57,7 @@ boundaryField
         type            pressureInletOutletVelocity;
         value           uniform (0 0 0);
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -88,7 +88,7 @@ boundaryField
         type            totalPressure;
         p0              uniform 0;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -116,7 +116,7 @@ boundaryField
         type            totalPressure;
         p0              uniform 0;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -142,7 +142,7 @@ boundaryField
 {%- elif p.role in ('wall', 'obstacle') %}
         type            zeroGradient;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -173,7 +173,7 @@ boundaryField
         inletValue      uniform {{ k_inlet if amb is none else amb }};
         value           uniform {{ k_inlet if amb is none else amb }};
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -204,7 +204,7 @@ boundaryField
         inletValue      uniform {{ eps_inlet if amb is none else amb }};
         value           uniform {{ eps_inlet if amb is none else amb }};
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -248,7 +248,7 @@ boundaryField
 {%- endif %}
         value           uniform 0;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -279,7 +279,7 @@ boundaryField
         inletValue      uniform {{ omega_inlet if amb is none else amb }};
         value           uniform {{ omega_inlet if amb is none else amb }};
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -310,7 +310,7 @@ boundaryField
         inletValue      uniform 0;
         value           uniform 0;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -336,7 +336,7 @@ boundaryField
         Prt             0.85;
         value           uniform 0;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -372,7 +372,7 @@ boundaryField
 {%- elif p.role == 'outlet' %}
         type            zeroGradient;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -396,7 +396,7 @@ boundaryField
 {%- elif p.role in ('outlet', 'wall', 'obstacle') %}
         type            zeroGradient;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
@@ -424,7 +424,7 @@ boundaryField
         inletValue      uniform 0;
         value           uniform 0;
 {%- elif p.role == 'symmetry' %}
-        type            symmetryPlane;
+        type            {{ p.of_type }};
 {%- endif %}
     }
 {% endfor %}
