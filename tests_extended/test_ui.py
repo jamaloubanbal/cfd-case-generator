@@ -102,3 +102,13 @@ def test_setup_shows_the_geometry_drawing_and_survives_a_failing_one():
     assert at.session_state["_geometry_drawing"][1][0].startswith(b"\x89PNG")
     with patch("app.ui.geometry.drawing", side_effect=RuntimeError("no")):
         assert any("No drawing is available" in c.value for c in run().caption)
+
+
+def test_setup_shows_the_real_mesh():
+    from app.mesh_info import real_mesh
+    at = _app()
+    at.session_state["analysis"] = copy.deepcopy(CYLINDER_ANALYSIS)
+    at.run()
+    _no_exceptions(at)
+    cells = f"{real_mesh(CYLINDER_ANALYSIS)['cells']:,}"
+    assert any(cells in t.value.to_string() for t in at.table)

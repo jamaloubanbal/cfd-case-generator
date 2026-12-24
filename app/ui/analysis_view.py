@@ -9,7 +9,22 @@ def _fmt(value, spec: str) -> str:
     return format(value, spec) if isinstance(value, (int, float)) and not isinstance(value, bool) else "—"
 
 
-def render_analysis_summary(analysis: dict, notes: list[str]) -> None:
+def render_mesh(slot, working: dict) -> None:
+    """Fill *slot* with the mesh the case will really have, after the edits of the parameter editor."""
+    from app.mesh_info import real_mesh
+    try:
+        m = real_mesh(working)
+    except Exception:                     # shown when the case is generated; the summary must stay visible
+        slot.caption("The mesh is described once the case is generated.")
+        return
+    rows = {"Made with": m["tool"], "Cells": f"{m['cells']:,}" if m["cells"] else m["note"] or "known once it is made",
+            "Domain": m["domain"]}
+    rows = {k: v for k, v in rows.items() if v}
+    slot.table({"Parameter": list(rows), "Value": list(rows.values())})
+
+
+def render_analysis_summary(analysis: dict, notes: list[str]):
+    """Draw the summary; returns the slot for the mesh, filled by ``render_mesh`` after the parameter editor."""
     st.divider()
     st.subheader("Analysis Summary")
 
@@ -40,17 +55,8 @@ def render_analysis_summary(analysis: dict, notes: list[str]) -> None:
         st.markdown(f"**Flow regime:** {'Transient' if analysis.get('is_transient') else 'Steady-state'}")
 
     with col2:
-        mesh = analysis.get("suggested_mesh") or {}
-        st.markdown("**Suggested Mesh**")
-        cells = mesh.get("approximate_cell_count")
-        st.table({
-            "Parameter": ["Type", "Approx. cell count", "Domain"],
-            "Value": [
-                mesh.get("type", "blockMesh"),
-                f"{cells:,}" if isinstance(cells, int) else "—",
-                mesh.get("domain_description", "—"),
-            ],
-        })
+        st.markdown("**Mesh**")
+        mesh_slot = st.empty()
 
     st.markdown("**Boundary Conditions**")
     bcs = analysis.get("boundary_conditions", [])
@@ -84,3 +90,4 @@ def render_analysis_summary(analysis: dict, notes: list[str]) -> None:
     warnings = analysis.get("warnings") or []
     if warnings:
         st.warning("**Assumptions & potential issues:**\n" + "\n".join(f"- {w}" for w in warnings))
+    return mesh_slot

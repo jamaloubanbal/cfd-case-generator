@@ -324,7 +324,7 @@ circle), and calls the tools. The results below are what the server returned (sh
 
 ```text
 prepare_setup   corrections: none · not_represented: none
-                checks: Laminar regime (Re = 20) · Wall treatment (laminar) · ~20,000 cells (2-D)
+                checks: Laminar regime (Re = 20) · Wall treatment (laminar) · 16,618 cells (2-D)
 generate_case   diamond_re20: simpleFoam · shapes_2d · laminar · 22 files (incl. domain.geo)
 start_run       run_id pjXllxqw3io · simpleFoam · steady · up to 1000 iterations
 run_status      10 s   solving   iteration 375   converging: falling 0.28 decades / 100 iterations
@@ -669,6 +669,7 @@ app/
 ├── postprocess/            # pure-Python OpenFOAM mesh/field reader + 2-D renderer
 ├── log_parser.py           # residual extraction from solver logs
 ├── stl_parser.py           # STL bounding box for snappyHexMesh background meshes
+├── mesh_info.py            # the mesh the case will really have (tool, cells, domain)
 └── geometry_view.py        # the geometry of the case, drawn to scale (Setup tab)
 templates/
 ├── <solver>/               # 0/, constant/, system/ Jinja2 templates per solver

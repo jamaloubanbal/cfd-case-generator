@@ -21,6 +21,7 @@ import math
 import shutil
 import subprocess
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 SHAPES = ("rectangle", "circle", "polygon")
@@ -297,6 +298,39 @@ def mesh(spec: dict, work: Path, target_cells: int = 40_000, wall_y1: float = fl
     return m
 
 
+def wall_height(analysis: dict) -> float:
+    """Height of the first cell at the walls that the turbulence model needs (inf: no wall functions)."""
+    from app.generators.base import _wall_y1
+    return _wall_y1(analysis.get("Re"), float(analysis.get("characteristic_velocity") or 0.0),
+                    float((analysis.get("fluid") or {}).get("nu") or 0.0), analysis.get("turb_model", "laminar"))
+
+
+def count_cells(analysis: dict) -> int | None:
+    """Cells the mesh of ``analysis["shapes"]`` will have: the flow plane is meshed with the same script (the case
+    is one layer of it).  None when gmsh is missing or fails."""
+    try:
+        spec, _ = validate(analysis.get("shapes"))
+        far, near = cell_sizes(spec)
+        return _count_plane(geo_text(spec, far, near, min(far, spec["height"] / 10),
+                                     boundary_layer(wall_height(analysis), near)))
+    except (ShapeError, OSError, subprocess.SubprocessError):
+        return None
+
+
+@lru_cache(maxsize=64)
+def _count_plane(geo: str) -> int | None:
+    with tempfile.TemporaryDirectory(prefix="cfdgen_count_") as d:
+        script, out = Path(d) / "domain.geo", Path(d) / "domain.msh"
+        script.write_text(geo)
+        r = subprocess.run(["gmsh", "-2", str(script), "-format", "msh2", "-o", str(out)],
+                           capture_output=True, text=True, timeout=30)
+        if r.returncode != 0 or not out.exists():
+            return None
+        elements = out.read_text().split("$Elements\n")[1].split("$EndElements")[0].splitlines()[1:]
+    # "number type n_tags physical surface ..."; type 2 triangle, 3 quadrangle; surface 1 is the flow plane
+    return sum(e[1] in ("2", "3") and e[4] == "1" for e in map(str.split, elements)) or None
+
+
 def attach_mesh(analysis: dict):
     """Mesh ``analysis["shapes"]`` and return ``(analysis on that mesh, cleanup)``; call
     *cleanup* once the case has been generated (it deletes the temporary mesh)."""
@@ -311,11 +345,7 @@ def attach_mesh(analysis: dict):
             shutil.rmtree(d, ignore_errors=True)
 
     try:
-        from app.generators.base import _wall_y1
-        speed = float(analysis.get("characteristic_velocity") or 0.0)
-        nu = float((analysis.get("fluid") or {}).get("nu") or 0.0)
-        y1 = _wall_y1(analysis.get("Re"), speed, nu, analysis.get("turb_model", "laminar"))
-        m = mesh(spec, work, wall_y1=y1)
+        m = mesh(spec, work, wall_y1=wall_height(analysis))
         dirs.append(m.poly_mesh.parent.parent)
         roles = heuristic_roles(m.patches)           # the group names are ours: inlet, outlet, ...
         problems = check_roles(roles, analysis["solver"])

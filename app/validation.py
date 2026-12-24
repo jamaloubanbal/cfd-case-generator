@@ -341,10 +341,14 @@ def _check_resolution(mp: dict, Re) -> dict:
     """
     nx     = mp["nx"]
     ny     = mp["ny"]
-    ncells = nx * ny          # 2-D case: nz = 1
-    label  = f"~{ncells:,} cells (2-D)"
+    real   = mp.get("real")
+    if real and not real["cells"]:
+        return _r("info", f"Mesh made by {real['tool']}",
+                  real["note"] or "The number of cells is known once the mesh is made.")
+    ncells = real["cells"] if real else nx * ny
+    label  = f"{'' if real else '~'}{ncells:,} cells (2-D)"
 
-    if Re is not None:
+    if Re is not None and not (real and real["tool"] == "gmsh"):       # gmsh sizes its wall cells itself
         Re_f = float(Re)
         # Turbulent BL thickness (Prandtl 1/7-power):  δ/L ≈ 0.37 Re^(-1/5)
         bl_frac      = 0.37 * (max(Re_f, 1_000) ** (-0.2))
@@ -369,7 +373,7 @@ def _check_resolution(mp: dict, Re) -> dict:
         return _r(
             "info",
             label,
-            f"~{ncells:,} cells: a 2-D run of this size may be slow. "
+            f"{ncells:,} cells: a 2-D run of this size may be slow. "
             "Consider running in parallel (decomposePar + mpirun -np N).",
         )
 
@@ -423,5 +427,10 @@ def _estimate_mesh(analysis: dict, char_len: float) -> dict:
     """
     from app.editor import mesh_summary
     s = mesh_summary(analysis)
-    return {"domain_x": s["domain_x"], "domain_y": s["domain_y"], "nx": s["nx"], "ny": s["ny"],
-            "y1": s.get("y1")}
+    mp = {"domain_x": s["domain_x"], "domain_y": s["domain_y"], "nx": s["nx"], "ny": s["ny"], "y1": s.get("y1")}
+    from app.mesh_info import real_mesh
+    try:
+        mp["real"] = real_mesh(analysis)
+    except Exception:                              # malformed analysis: the estimate has to do
+        pass
+    return mp

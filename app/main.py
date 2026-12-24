@@ -26,7 +26,7 @@ import streamlit as st  # noqa: E402
 
 st.set_page_config(page_title="CFD Case Generator", page_icon="🌊", layout="wide")
 
-from app.ui.analysis_view import render_analysis_summary  # noqa: E402
+from app.ui.analysis_view import render_analysis_summary, render_mesh  # noqa: E402
 from app.ui.case_output import render_case_output  # noqa: E402
 from app.ui.convergence import render_convergence_monitor  # noqa: E402
 from app.ui.geometry import render_geometry  # noqa: E402
@@ -59,10 +59,11 @@ with tab_setup:
     analysis = st.session_state.get("analysis")
     if analysis:
         geometry_slot = st.empty()       # filled below, once the parameter editor has been read
-        render_analysis_summary(analysis, st.session_state.get("analysis_notes", []))
+        mesh_slot = render_analysis_summary(analysis, st.session_state.get("analysis_notes", []))
         render_role_editor(analysis)
         working = render_parameter_editor(analysis)
         render_geometry(geometry_slot, working)
+        render_mesh(mesh_slot, working)
         render_physics_checks(working)
         render_case_output(working)
 
