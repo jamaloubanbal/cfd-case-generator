@@ -28,7 +28,8 @@ _KAPPA, _CMU = 0.41, 0.09
 
 
 def supported(analysis: dict) -> bool:
-    return analysis.get("solver") in SOLVERS and analysis.get("geometry_type") in GEOMETRIES
+    geometry = analysis.get("_own_geometry") or analysis.get("geometry_type")      # (the first: while sanitising)
+    return analysis.get("solver") in SOLVERS and geometry in GEOMETRIES
 
 
 NOT_AVAILABLE = ("**Inlet profile:** a developed (parabolic or turbulent) profile is available for incompressible flow in "

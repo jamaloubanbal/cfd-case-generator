@@ -95,7 +95,7 @@ flowchart LR
      written in the description ("80 × 200 cells") are used
    - what the case cannot represent (a geometry feature, an extra inlet or outlet, a viscosity law, LES, a transient
      request on a steady solver) is listed in red before the run, which then needs a
-     confirmation
+     confirmation. With your own mesh or STL file, only what that geometry lacks is listed
    - geometry that does not fit its domain
    - inlet velocities that do not point into the domain
    - an inlet speed that is zero or missing: the speed of the description is used, else the AI's

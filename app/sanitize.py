@@ -56,7 +56,8 @@ def _in_range(value: Any, lo: float, hi: float) -> float | None:
     return f if f is not None and lo <= f <= hi else None
 
 
-def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[dict, list[str]]:
+def sanitize_analysis(analysis: Any, description: str | None = None,
+                      own_geometry: str | None = None) -> tuple[dict, list[str]]:
     """Return ``(clean_analysis, notes)``.
 
     *notes* lists every automatic correction in plain English so the UI can
@@ -64,6 +65,10 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
 
     *description* is the user's original text; a Reynolds number stated in it takes
     precedence over the model's numbers.
+
+    *own_geometry* is 'imported_mesh' or 'stl_import' when the user brings the geometry.  The shape the model
+    guessed still helps to choose the solver, but what the case can represent depends on the user's geometry: a
+    bend, say, is missing from the built-in channel, not from an imported mesh.
 
     Raises
     ------
@@ -73,6 +78,7 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     if not isinstance(analysis, dict):
         raise AnalysisError("The model did not return a JSON object.")
     a = copy.deepcopy(analysis)
+    a["_own_geometry"] = own_geometry
     notes: list[str] = []
 
     # ── Solver, turbulence model, geometry ───────────────────────────────────
@@ -309,6 +315,8 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
 
     a["is_transient"] = bool(a.get("is_transient", solver in ("pimpleFoam", "interFoam")))
     a["warnings"] = [str(w) for w in (a.get("warnings") or []) if w]
+    if a.pop("_own_geometry"):
+        a["geometry_type"] = own_geometry
     a["unsupported"] = unsupported_requests(a, description)
     return a, notes
 

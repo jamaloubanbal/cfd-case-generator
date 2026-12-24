@@ -72,8 +72,8 @@ def _load(path: str) -> tuple[dict, str | None]:
     return data.get("analysis", data), data.get("description")
 
 
-def _prepare(raw: dict, description: str | None = None) -> dict:
-    analysis, notes = sanitize_analysis(raw, description)
+def _prepare(raw: dict, description: str | None = None, own_mesh: bool = False) -> dict:
+    analysis, notes = sanitize_analysis(raw, description, own_geometry="imported_mesh" if own_mesh else None)
     for n in notes:
         print(f"  corrected: {n}")
     for u in analysis.get("unsupported") or []:
@@ -265,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
             description = args.description
         else:
             raw, description = _load(args.input)
-        analysis = _prepare(raw, description)
+        analysis = _prepare(raw, description, own_mesh=bool(getattr(args, "mesh", None)))
     except AnalysisError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import streamlit as st
 
-from app import inlet_profile
 from app.llm import analyze_cfd_problem
 from app.sanitize import AnalysisError, sanitize_analysis
 from app.stl_parser import stl_bounding_box
@@ -104,7 +103,8 @@ def _run_analysis(description: str) -> None:
                 base_url=st.session_state.get("base_url"),
                 ollama_timeout=st.session_state.get("ollama_timeout", 300),
             )
-            analysis, notes = sanitize_analysis(raw, description)
+            analysis, notes = sanitize_analysis(
+                raw, description, own_geometry="imported_mesh" if mesh else "stl_import" if has_stl else None)
         except AnalysisError as exc:
             error = f"**The analysis could not be used:** {exc}"
         except RuntimeError as exc:
@@ -117,17 +117,11 @@ def _run_analysis(description: str) -> None:
                       .replace("--model, the sidebar, ", "the Model field in the sidebar, "))
         st.stop()
 
-    if has_stl:
-        analysis["geometry_type"] = "stl_import"
-        if analysis.get("inlet_profile") == "developed":         # an external flow: no duct upstream
-            analysis["inlet_profile"] = "uniform"
-            analysis["unsupported"] = (analysis.get("unsupported") or []) + [inlet_profile.NOT_AVAILABLE]
-            notes = [n for n in notes if not n.startswith("Inlet: fully developed")]
     if mesh is not None:
         if analysis["solver"] == "interFoam":
             st.error("Free-surface (interFoam) cases are not supported on imported meshes yet.")
             st.stop()
-        analysis.update(geometry_type="imported_mesh", _mesh_cells=mesh.n_cells)
+        analysis["_mesh_cells"] = mesh.n_cells
         with st.spinner("Mapping the mesh groups to boundary roles…"):
             roles, role_notes = map_roles(
                 mesh.patches, description, backend=st.session_state.get("backend"),
