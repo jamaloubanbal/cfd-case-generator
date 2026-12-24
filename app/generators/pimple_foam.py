@@ -8,6 +8,8 @@ deltaT is computed from a CFL condition; endTime = 10 × characteristic time.
 import math
 from pathlib import Path
 
+from app import inlet_profile
+
 from .base import BaseCaseGenerator
 
 
@@ -20,6 +22,7 @@ class PimpleFoamGenerator(BaseCaseGenerator):
     def generate(self, analysis: dict, output_dir: Path) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
         ctx = self._build_context(analysis)
+        inlet_profile.add(ctx, analysis)
 
         # --- 0/ field files ---
         turb = ctx["turb_model"]

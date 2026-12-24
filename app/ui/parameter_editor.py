@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from app import inlet_profile
 from app.editor import apply_overrides, defaults_from_analysis
 from app.generators.base import MAX_REFINEMENT, MIN_REFINEMENT
 
@@ -14,6 +15,7 @@ _OVERRIDE_KEYS = {
     "pe_inlet_speed": "inlet_speed",
     "pe_nu": "nu",
     "pe_turb_model": "turb_model",
+    "pe_inlet_profile": "inlet_profile",
     "pe_nx": "nx",
     "pe_ny": "ny",
     "pe_domain_x": "domain_x",
@@ -88,6 +90,13 @@ def render_parameter_editor(analysis: dict) -> dict:
             else:
                 st.markdown("*interFoam uses a laminar model.*")
 
+        if speed > 0 and inlet_profile.supported(analysis):
+            st.selectbox("Inlet profile", ["uniform", "developed"], key=_k("pe_inlet_profile"),
+                         index=int(analysis.get("inlet_profile") == "developed"),
+                         format_func={"uniform": "Uniform: the same speed over the whole inlet",
+                                      "developed": "Fully developed: as after a long straight duct"}.get,
+                         help="The inlet speed is the mean speed in both cases. Developed: parabolic when laminar, "
+                              "logarithmic when turbulent.")
         if solver != "interFoam":
             r1, _ = st.columns([1, 2])
             _number(r1, "Wall roughness k_s (mm), 0 = smooth", 0.0, 100.0,

@@ -209,7 +209,9 @@ def _check_request(r: Review, case, analysis: dict, description: str, case_dir: 
     for p in inlets:
         try:
             U = np.atleast_2d(case.patch_field("U", "0", p))
-            speeds.append(float(np.linalg.norm(U, axis=1).mean()))
+            speed = np.linalg.norm(U, axis=1)
+            area = np.linalg.norm(case.face_areas[case.patch_faces(p)], axis=1) if np.ptp(speed) else None
+            speeds.append(float(np.average(speed, weights=area)))
         except Exception:
             continue
     speed = max(speeds) if speeds else None

@@ -25,6 +25,8 @@ def apply_overrides(analysis: dict, overrides: dict) -> dict:
         Kinematic viscosity [m²/s].  Also triggers a Re recompute.
     turb_model : str
         One of ``laminar`` | ``kEpsilon`` | ``kOmegaSST`` | ``SpalartAllmaras``.
+    inlet_profile : str
+        ``uniform`` | ``developed`` (see :mod:`app.inlet_profile`).
     nx : int
         Streamwise cell count stored in ``suggested_mesh``.
     ny : int
@@ -88,6 +90,8 @@ def apply_overrides(analysis: dict, overrides: dict) -> dict:
     turb = overrides.get("turb_model")
     if turb is not None:
         a["turb_model"] = turb
+    if "inlet_profile" in overrides:
+        a["inlet_profile"] = overrides["inlet_profile"]
     if "wall_roughness" in overrides:
         a["wall_roughness"] = overrides["wall_roughness"]
 

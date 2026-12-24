@@ -29,6 +29,8 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
+{%- elif p.role == 'inlet' and p.developed is defined and p.developed.U %}
+{{ p.developed.U }}
 {%- elif p.role == 'inlet' %}
         type            fixedValue;
         value           uniform {{ p.U if p.U is defined else inlet_U }};
@@ -160,6 +162,8 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
+{%- elif p.role == 'inlet' and p.developed is defined and p.developed.k %}
+{{ p.developed.k }}
 {%- elif p.role == 'inlet' %}
         type            fixedValue;
         value           uniform {{ k_inlet }};
@@ -191,6 +195,8 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
+{%- elif p.role == 'inlet' and p.developed is defined and p.developed.epsilon %}
+{{ p.developed.epsilon }}
 {%- elif p.role == 'inlet' %}
         type            fixedValue;
         value           uniform {{ eps_inlet }};
@@ -266,6 +272,8 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
+{%- elif p.role == 'inlet' and p.developed is defined and p.developed.omega %}
+{{ p.developed.omega }}
 {%- elif p.role == 'inlet' %}
         type            fixedValue;
         value           uniform {{ omega_inlet }};
@@ -297,6 +305,8 @@ boundaryField
         type            empty;
 {%- elif p.of_type == 'wedge' %}
         type            wedge;
+{%- elif p.role == 'inlet' and p.developed is defined and p.developed.nuTilda %}
+{{ p.developed.nuTilda }}
 {%- elif p.role == 'inlet' %}
         type            fixedValue;
         value           uniform {{ nuTilda_inlet }};

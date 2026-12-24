@@ -82,6 +82,36 @@ def test_analyse_is_always_clickable_and_says_what_is_missing(monkeypatch, key, 
         assert any(message in w.value for w in at.warning)
 
 
+def test_inlet_profile_can_be_chosen_where_it_is_available():
+    at = _app()
+    at.session_state["analysis"] = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+    at.run()
+    at.selectbox(key="pe_inlet_profile").set_value("developed").run()
+    next(b for b in at.button if b.key == "btn_generate").click().run()
+    _no_exceptions(at)
+    zf = zipfile.ZipFile(io.BytesIO(at.session_state["zip_bytes"]))
+    assert "fixedProfile" in zf.read(next(n for n in zf.namelist() if n.endswith("0/U"))).decode()
+    at = _app()
+    at.session_state["analysis"] = copy.deepcopy(CYLINDER_ANALYSIS)
+    at.run()
+    assert not [s for s in at.selectbox if s.key == "pe_inlet_profile"]
+
+
+def test_a_developed_inlet_with_an_stl_becomes_uniform_and_says_so(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    with patch("app.ui.problem_input.analyze_cfd_problem", return_value=copy.deepcopy(SIMPLE_FOAM_ANALYSIS)):
+        at = _app()
+        at.session_state["stl_bytes"] = b"solid x\nendsolid x\n"
+        at.session_state["stl_bbox"] = (0.0, 1.0, 0.0, 1.0, 0.0, 1.0)
+        at.run()
+        at.sidebar.selectbox(key="provider_choice").set_value("claude").run()
+        at.text_area(key="user_description").input("Air at 1 m/s, fully developed at the inlet").run()
+        next(b for b in at.button if b.key == "btn_analyse").click().run()
+        _no_exceptions(at)
+    a = at.session_state["analysis"]
+    assert a["inlet_profile"] == "uniform" and any("Inlet profile" in u for u in a["unsupported"])
+
+
 def test_mesh_editor_override_reaches_generated_case():
     at = _app()
     at.session_state["analysis"] = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)

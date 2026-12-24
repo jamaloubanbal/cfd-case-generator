@@ -47,7 +47,8 @@ or two on the shared server, larger ones are better run locally).
   layers with a free-stream far field, axisymmetric buoyant plumes (with Sutherland's viscosity
   law when asked), and **rough walls**: "a commercial steel pipe" or "roughness 0.5 mm" sets
   sand-grain roughness for rough wall functions. Wall cells are sized so that wall functions
-  see their intended y⁺ (or kept above the roughness).
+  see their intended y⁺ (or kept above the roughness). Inlets are uniform or **fully developed**
+  ("a fully developed profile at the inlet").
 - **Uses your own geometry:** import a mesh made in **SALOME** (.unv). Its boundary groups,
   even with names like *Entrée* or *Paroi*, are mapped to inlet/outlet/wall roles by the LLM.
   You can correct the mapping, and inlet velocities follow each inlet's actual orientation.

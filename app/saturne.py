@@ -183,6 +183,8 @@ def check_supported(analysis: dict) -> None:
                          "incompressible flow (steady or time-dependent) only for now.")
     if analysis.get("wall_roughness"):
         raise ValueError("code_saturne: rough walls are not generated yet; use OpenFOAM, or smooth walls.")
+    if analysis.get("inlet_profile") == "developed":
+        raise ValueError("code_saturne: an inlet with a developed profile is not generated yet; use OpenFOAM, or a uniform inlet.")
     if analysis.get("turb_model") not in TURBULENCE:
         raise ValueError(f"code_saturne: unsupported flow model {analysis.get('turb_model')}.")
 

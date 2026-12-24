@@ -19,6 +19,7 @@ import re
 from typing import Any
 
 from app.schema import GEOMETRIES, GEOMETRY_PARAM_KEYS, SOLVERS, TURB_MODELS
+from app import inlet_profile
 from app.naming import is_inlet_name
 
 
@@ -292,6 +293,12 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     # ── Single-box meshes: domain from the geometry, cell counts from the description ─
     _consistent_domain(a, description, notes)
 
+    # ── Inlet profile: uniform, or fully developed when the description asks for it ──
+    asked = inlet_profile.asked_for(description) or a.get("inlet_profile") == "developed"
+    a["inlet_profile"] = "developed" if asked and inlet_profile.supported(a) else "uniform"
+    if a["inlet_profile"] == "developed":
+        notes.append("Inlet: fully developed profile, with the inlet speed as its mean.")
+
     a["is_transient"] = bool(a.get("is_transient", solver in ("pimpleFoam", "interFoam")))
     a["warnings"] = [str(w) for w in (a.get("warnings") or []) if w]
     a["unsupported"] = unsupported_requests(a, description)
@@ -559,6 +566,13 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
                    f"{a.get('turb_model', 'a RANS model')}.")
     out += _scope_mismatches(a, text, own_mesh)
     out += _extra_openings(a, text)
+    if inlet_profile.asked_for(text):
+        if not inlet_profile.supported(a):
+            out.append(inlet_profile.NOT_AVAILABLE)
+        elif inlet_profile.states_maximum(text):
+            out.append("**Inlet speed:** the description gives a maximum speed, but the case takes the inlet speed as the mean of "
+                       "the profile. The maximum is 2 times the mean in a laminar pipe and 1.5 times between two walls: "
+                       "correct the inlet speed if needed.")
     out += _speed_and_reynolds_disagree(a, text)
     steady = a.get("solver") in ("buoyantSimpleFoam", "rhoSimpleFoam", "simpleFoam")
     if steady and _TRANSIENT_WORDS.search(text):

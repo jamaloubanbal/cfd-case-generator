@@ -6,6 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from app import inlet_profile
 from app.llm import analyze_cfd_problem
 from app.sanitize import AnalysisError, sanitize_analysis
 from app.stl_parser import stl_bounding_box
@@ -118,6 +119,10 @@ def _run_analysis(description: str) -> None:
 
     if has_stl:
         analysis["geometry_type"] = "stl_import"
+        if analysis.get("inlet_profile") == "developed":         # an external flow: no duct upstream
+            analysis["inlet_profile"] = "uniform"
+            analysis["unsupported"] = (analysis.get("unsupported") or []) + [inlet_profile.NOT_AVAILABLE]
+            notes = [n for n in notes if not n.startswith("Inlet: fully developed")]
     if mesh is not None:
         if analysis["solver"] == "interFoam":
             st.error("Free-surface (interFoam) cases are not supported on imported meshes yet.")

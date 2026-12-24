@@ -101,6 +101,8 @@ flowchart LR
    - wall roughness (turbulent flow): a sand-grain height or relative roughness written in the
      description, or a named material (commercial steel, cast iron, concrete…), sets k_s for
      rough wall functions (nutkRoughWallFunction); the wall cells are kept taller than it
+   - inlet profile: uniform, or fully developed when the description asks for it ("a fully
+     developed profile at the inlet"); see [Inlet profile](#inlet-profile)
    - a viscosity outside the range of real fluids is corrected, unless U·L/ν with it gives
      the Reynolds number the description asks for (a deliberate "numerical" fluid)
    - a Reynolds number that disagrees with U·L/ν: a value stated in the description wins and
@@ -163,6 +165,26 @@ cfdgen describe "Laminar flow past a cylinder at Re = 100" -o cylinder/ --backen
 - Free tiers may use prompts to improve the provider's models.
 - Small local models make more mistakes (see the [evaluation](#llm-evaluation)); the
   sanitiser catches many, but review the analysis before running.
+
+---
+
+## Inlet profile
+
+By default the speed is the same over the whole inlet. For a duct fed by a long straight pipe or
+channel, ask for a *fully developed* inlet in the description, or choose it under *Adjust
+Parameters* → *Inlet profile* ([`app/inlet_profile.py`](../app/inlet_profile.py)).
+
+- The inlet speed stays the **mean** speed. A description that gives a maximum speed is flagged.
+- Laminar: the parabolic profile. Turbulent: the logarithmic law with Haaland's friction factor
+  (rough walls included), and matching k, ε, ω or ν̃ from Nikuradse's mixing length.
+- Exact shapes in round pipes and between parallel walls; an approximation for other sections,
+  such as a square duct.
+- Available for incompressible flow (`simpleFoam`, `pimpleFoam`) in the channel, pipe, step,
+  T-junction and obstacle geometries, drawn channels and imported meshes. Not with code_saturne yet.
+
+In straight ducts 30 widths long, the laminar pipe has the exact friction factor from the first
+diameters (0.1281 against 0.1280). In turbulent flow, friction 1 to 4 widths after the inlet is
+7 to 12 % above its value at the end of the duct, against 43 to 60 % with a uniform inlet.
 
 ---
 
@@ -721,6 +743,8 @@ tests_extended/             # extended tests, run manually
   growth 1.2, fans at sharp corners).
 - **Imported meshes.** UNV only (not MED), no free-surface cases, and no automatic y⁺/resolution
   estimate (checkMesh runs instead).
+- **Developed inlets** assume a straight duct upstream: no swirl or skewed profile, and the same
+  option for every inlet of the case.
 - **Wall roughness** is one sand-grain height for all walls, with OpenFOAM's rough wall functions
   (not with code_saturne yet).
 - **Radiation** is off in `buoyantSimpleFoam` (`radiationProperties` → `none`).
