@@ -242,6 +242,7 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
 
     # ── Inlet velocities must point into the domain ──────────────────────────
     _fix_inlet_directions(a, notes)
+    _mean_inlet_speed(a, description, notes)
 
     # ── Mach number: a stated Mach sets the velocity; Ma > 0.3 needs a compressible solver
     if not is_liquid:
@@ -303,7 +304,8 @@ def sanitize_analysis(analysis: Any, description: str | None = None) -> tuple[di
     asked = inlet_profile.asked_for(description) or a.get("inlet_profile") == "developed"
     a["inlet_profile"] = "developed" if asked and inlet_profile.supported(a) else "uniform"
     if a["inlet_profile"] == "developed":
-        notes.append("Inlet: fully developed profile, with the inlet speed as its mean.")
+        notes.append("Inlet: fully developed profile, with the inlet speed as its mean "
+                     f"({_first_inlet_speed(a['boundary_conditions']):.4g} m/s).")
 
     a["is_transient"] = bool(a.get("is_transient", solver in ("pimpleFoam", "interFoam")))
     a["warnings"] = [str(w) for w in (a.get("warnings") or []) if w]
@@ -575,7 +577,7 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
     if inlet_profile.asked_for(text):
         if not inlet_profile.supported(a):
             out.append(inlet_profile.NOT_AVAILABLE)
-        elif inlet_profile.states_maximum(text):
+        elif inlet_profile.states_maximum(text) and not stated_mean_speed(text):
             out.append("**Inlet speed:** the description gives a maximum speed, but the case takes the inlet speed as the mean of "
                        "the profile. The maximum is 2 times the mean in a laminar pipe and 1.5 times between two walls: "
                        "correct the inlet speed if needed.")
@@ -767,8 +769,28 @@ _SPEED_PATTERN = re.compile(
 _PER_HOUR = {"k": 1 / 3.6, "m": 0.44704, "n": 0.514444}          # km/h and kph, mph, knots
 
 
+_MEAN_BEFORE = re.compile(r"\b(?:mean|averaged?|bulk)\b(?:(?!\band\b)[^.;,()\d]){0,30}$", re.I)
+_MEAN_AFTER = re.compile(r"[\s(]*(?:on average|mean|average|bulk)\b", re.I)
+
+
 def stated_speed(description: str | None) -> float | None:
     """The speed written in the description [m/s]; None without one, or with several that differ."""
+    return _single(speed for speed, _ in _speeds(description))
+
+
+def stated_mean_speed(description: str | None) -> float | None:
+    """The speed that the description calls the mean (average, bulk) one [m/s]."""
+    text = description or ""
+    return _single(speed for speed, m in _speeds(text)
+                   if _MEAN_BEFORE.search(text[:m.start()]) or _MEAN_AFTER.match(text, m.end()))
+
+
+def _single(values) -> float | None:
+    values = list(values)
+    return values[0] if values and all(math.isclose(v, values[0], rel_tol=1e-6) for v in values) else None
+
+
+def _speeds(description: str | None) -> list[tuple[float, re.Match]]:
     speeds = []
     for m in _SPEED_PATTERN.finditer(description or ""):
         value = float((m["num"] or "1").lower().replace(",", ".").replace("−", "-"))
@@ -780,10 +802,8 @@ def stated_speed(description: str | None) -> float | None:
             value *= _PER_HOUR["n" if hour.startswith("knot") else hour[0]]
         else:
             value *= _SPEED_UNITS[m["unit"].lower()]
-        speeds.append(value)
-    if not speeds or any(not math.isclose(s, speeds[0], rel_tol=1e-6) for s in speeds):
-        return None
-    return speeds[0]
+        speeds.append((value, m))
+    return speeds
 
 
 def _speed_and_reynolds_disagree(a: dict, text: str) -> list[str]:
@@ -912,6 +932,29 @@ def _missing_inflow(a: dict, nu: float, description: str | None, notes: list[str
         bc["values"]["U"] = [speed, 0.0, 0.0]
     a["characteristic_velocity"] = a["characteristic_velocity"] or speed
     notes.append(f"The model gave no inlet speed: using {speed:.4g} m/s ({source}).")
+
+
+def _mean_inlet_speed(a: dict, description: str | None, notes: list[str]) -> None:
+    """With a developed profile the inlet speed is the mean one, but models also answer its maximum.
+
+    "Mean speed 0.05 m/s, parabolic profile" came back as 0.1 m/s, which doubled the flow rate.  A speed that the
+    description calls the mean always wins; any other single speed only when the model's is 1.5 or 2 times it, the
+    ratio of maximum to mean between two walls and in a pipe."""
+    if not (inlet_profile.asked_for(description) or a.get("inlet_profile") == "developed") or not inlet_profile.supported(a):
+        return
+    inlets = [bc for bc in a["boundary_conditions"] if is_inlet_name(bc["patch_name"]) and any(bc["values"].get("U") or [])]
+    speeds = [math.sqrt(sum(c * c for c in bc["values"]["U"])) for bc in inlets]
+    speed, mean = _single(speeds), stated_mean_speed(description)
+    want = mean or (None if inlet_profile.states_maximum(description) else stated_speed(description))
+    if not speed or not want or math.isclose(speed, want, rel_tol=0.01):
+        return
+    if not mean and not any(math.isclose(speed, r * want, rel_tol=0.01) for r in (1.5, 2.0)):
+        return
+    for bc in inlets:
+        bc["values"]["U"] = [c * want / speed for c in bc["values"]["U"]]
+    a["characteristic_velocity"] = want
+    notes.append(f"The model gave an inlet speed of {speed:.4g} m/s, but the description's mean speed is {want:.4g} m/s: using "
+                 f"{want:.4g} m/s. The profile adds the higher speed in the middle by itself.")
 
 
 def _vec(U) -> str:

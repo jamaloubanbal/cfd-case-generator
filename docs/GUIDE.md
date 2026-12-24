@@ -178,7 +178,9 @@ By default the speed is the same over the whole inlet. For a duct fed by a long 
 channel, ask for a *fully developed* inlet in the description, or choose it under *Adjust
 Parameters* → *Inlet profile* ([`app/inlet_profile.py`](../app/inlet_profile.py)).
 
-- The inlet speed stays the **mean** speed. A description that gives a maximum speed is flagged.
+- The inlet speed stays the **mean** speed. When the AI answers the maximum of the profile although the
+  description gives the mean, the mean is used and the correction is shown. A description that gives a
+  maximum speed is flagged.
 - Laminar: the parabolic profile. Turbulent: the logarithmic law with Haaland's friction factor
   (rough walls included), and matching k, ε, ω or ν̃ from Nikuradse's mixing length.
 - Exact shapes in round pipes and between parallel walls; an approximation for other sections,
@@ -442,7 +444,8 @@ in the sidebar may fix what the rules cannot, then *Run case*. The run goes on i
 background and the live monitor refreshes every 1.5 s:
 
 - status cards: trend (🟢 converging / stable, 🟡 stalled, 🔴 diverging), iteration or
-  simulated time, progress to `endTime`, elapsed time and time left;
+  simulated time, progress to `endTime`, elapsed time and time left. A velocity component that is
+  practically zero (the sideways one in a pipe) is left out of the trend: its residual is noise;
 - the initial residual of every field on a log scale, with the 10⁻⁴ convergence line for
   steady runs; when the agent repairs a failed run, each restart is a red line labelled with
   the fix, and the attempts follow one another on the x axis;

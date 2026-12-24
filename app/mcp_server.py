@@ -159,7 +159,7 @@ def run_status(run_id: str) -> dict:
     snap = job.snapshot()
     steps = snap.steps
     last = steps[-1] if steps else None
-    trend = live_run.assess(steps, snap.transient, snap.failed)
+    trend = live_run.assess(steps, snap.transient, snap.failed, snap.idle)
     return {"status": snap.status, "phase": snap.phase, "elapsed_s": round(snap.elapsed),
             "time": last.get("time") if last else None, "end": snap.end,
             "residuals": {k: float(f"{v:.3g}") for k, v in (last or {}).get("res", {}).items()},

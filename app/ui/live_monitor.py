@@ -90,7 +90,7 @@ def _small_chart(steps: list[dict], key: str, title: str, xtitle: str, log: bool
 def render_convergence(snap: Snapshot, flow=None) -> None:
     """Status cards, residual chart, Courant / continuity charts of a run (live or finished)."""
     steps = snap.steps
-    a = assess(steps, snap.transient, snap.failed)
+    a = assess(steps, snap.transient, snap.failed, snap.idle)
     icon, word = _STATE[a.state]
     last = steps[-1] if steps else None
 

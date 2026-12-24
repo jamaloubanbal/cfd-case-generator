@@ -55,6 +55,7 @@ class Snapshot:
     messages: list[str]
     error: str | None = None
     failed: bool = False            # the current solver log shows a crash
+    idle: frozenset[str] = frozenset()   # velocity components that are ~0: their residuals are noise
 
     @property
     def steps(self) -> list[dict]:
@@ -87,6 +88,7 @@ class RunJob:
         self.flow_mesh = None            # (polygons, owning cell per polygon) of the 2-D mesh
         self.flow_note: str | None = None  # why there is no flow view, if so
         self._frames_done = threading.Event()
+        self._idle_at: tuple = (None, frozenset())   # (time, idle velocity components) last worked out
         if code == "openfoam":
             self.application, self.transient, self.end = _controls(self.case_dir)
             self._tail = LogTail(self.case_dir / f"log.{self.application}")
@@ -181,7 +183,32 @@ class RunJob:
                 segments = self.segments if not self.running else [Segment(_saturne_steps(self.case_dir))]
                 phase = "solving" if segments and segments[0].steps else "preparing"
         return Snapshot(self.status if not self.running else "running", phase, segments, self.transient,
-                        self.end, (self._t1 or time.time()) - self._t0, list(self.messages), self.error, failed)
+                        self.end, (self._t1 or time.time()) - self._t0, list(self.messages), self.error, failed,
+                        self._idle())
+
+    def _idle(self) -> frozenset[str]:
+        """Velocity components that are ~0 in the last fields written, as the result review sees them."""
+        from app.postprocess import FoamCase
+        from app.review import idle_components
+        if self.code != "openfoam":
+            return frozenset()
+        with self._lock:
+            last = self.frames[-1] if self.frames else None
+        if last is None and self.running:
+            return frozenset()
+        key = last.time if last else "end"
+        if self._idle_at[0] != key:
+            try:
+                if last:
+                    U = last.fields["U"]
+                else:                               # 3-D: no flow snapshots, so read the final fields
+                    case = FoamCase(self.case_dir)
+                    U = case.field("U", case.times()[-1])
+                idle = frozenset(idle_components(U))
+            except Exception:                       # nothing written, or a uniform field
+                idle = frozenset()
+            self._idle_at = (key, idle)
+        return self._idle_at[1]
 
     # ── flow snapshots (OpenFOAM) ──
     def _watch_frames(self) -> None:
@@ -298,20 +325,21 @@ class Assessment:
     eta_steps: float | None = None  # steady: iterations still needed at the current rate
 
 
-def _worst(step: dict) -> float:
-    vals = list(step["res"].values())
+def _worst(step: dict, idle: frozenset[str] = frozenset()) -> float:
+    vals = [v for f, v in step["res"].items() if f not in idle]
     return max(vals) if vals else float("nan")
 
 
-def assess(steps: list[dict], transient: bool, failed: bool = False) -> Assessment:
+def assess(steps: list[dict], transient: bool, failed: bool = False,
+           idle: frozenset[str] = frozenset()) -> Assessment:
     """Trend of the largest initial residual over the recent steps (a straight-line fit of its
     logarithm): converging, stalled or diverging; for transient runs, whether the per-step
-    residuals stay bounded and the Courant number reasonable."""
+    residuals stay bounded and the Courant number reasonable.  *idle* fields are left out."""
     if failed:
         return Assessment("diverging", "The solver crashed (NaN or floating-point error).")
     if len(steps) < 10:
         return Assessment("waiting", "Too few steps yet to judge the trend.")
-    worst = np.array([_worst(s) for s in steps])
+    worst = np.array([_worst(s, idle) for s in steps])
     if not np.all(np.isfinite(worst)):
         return Assessment("diverging", "A residual became NaN or infinite.")
     n = max(10, len(steps) // 5)
@@ -326,7 +354,7 @@ def assess(steps: list[dict], transient: bool, failed: bool = False) -> Assessme
             return Assessment("diverging", f"Residuals growing ({slope:+.2f} decades / 100 steps).")
         return Assessment("bounded", f"Per-step residuals bounded (largest {level:.1e})"
                           + (f", Courant ≤ {max(co):.2f}." if co else "."))
-    if worst[-1] < CONVERGED and all(v < CONVERGED for v in steps[-1]["res"].values()):
+    if worst[-1] < CONVERGED:
         return Assessment("converged", f"All residuals below {CONVERGED:g}.")
     if level > 1 or slope > 0.3:
         return Assessment("diverging", f"Largest residual rising ({slope:+.2f} decades / 100 iterations).")

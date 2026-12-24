@@ -145,9 +145,13 @@ def _idle_components(case, t: str) -> set[str]:
     """Velocity components that are ~0 everywhere (e.g. Uz on a wedge): their normalised
     residuals are noise and say nothing about convergence."""
     try:
-        U = np.atleast_2d(case.field("U", t))
+        return idle_components(case.field("U", t))
     except Exception:
         return set()
+
+
+def idle_components(U) -> set[str]:
+    U = np.atleast_2d(U)
     scale = float(np.abs(U).max()) or 1.0
     return {f"U{c}" for i, c in enumerate("xyz") if float(np.abs(U[:, i]).max()) < 1e-3 * scale}
 
@@ -200,19 +204,23 @@ def _inlet_patches(case) -> list[str]:
 
 def _check_request(r: Review, case, analysis: dict, description: str, case_dir: Path) -> float | None:
     """Speed / Re / Mach in the description against what the files actually simulate."""
-    from app.sanitize import stated_mach, stated_reynolds, stated_speed
+    from app.inlet_profile import states_maximum
+    from app.sanitize import stated_mach, stated_mean_speed, stated_reynolds, stated_speed
 
     inlets = _inlet_patches(case)
     if not inlets and analysis.get("geometry_type") == "imported_mesh":
         inlets = [p for p, b in case.boundary.items() if b["type"] == "patch"
                   and "fixedValue" in _patch_type(case_dir, p)]
-    speeds = []
+    speeds, highest = [], 0.0
     for p in inlets:
         try:
             U = np.atleast_2d(case.patch_field("U", "0", p))
             speed = np.linalg.norm(U, axis=1)
             area = np.linalg.norm(case.face_areas[case.patch_faces(p)], axis=1) if np.ptp(speed) else None
             speeds.append(float(np.average(speed, weights=area)))
+            # at time 0 a built-in profile only holds its mean; the solver writes the real one
+            last = np.atleast_2d(case.patch_field("U", case.latest_time(), p))
+            highest = max(highest, float(np.linalg.norm(last, axis=1).max()))
         except Exception:
             continue
     speed = max(speeds) if speeds else None
@@ -228,8 +236,13 @@ def _check_request(r: Review, case, analysis: dict, description: str, case_dir: 
         return speed
 
     problems, ok = [], []
-    want = stated_speed(description)
-    if want:
+    mean = stated_mean_speed(description)
+    want = mean or stated_speed(description)
+    if want and not mean and analysis.get("inlet_profile") == "developed" and states_maximum(description):
+        (ok if abs(highest / want - 1) < 0.05 else problems).append(
+            f"maximum inlet speed {highest:.4g} m/s, description says {want:g} m/s")
+        want = None
+    elif want:
         (ok if abs(speed / want - 1) < 0.05 else problems).append(
             f"inlet speed {speed:.4g} m/s, description says {want:g} m/s")
     nu, L = _nu(case_dir, analysis), analysis.get("characteristic_length")
