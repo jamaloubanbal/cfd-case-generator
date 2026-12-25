@@ -122,3 +122,17 @@ def test_render_front_polygons(case):
     polys, cells = front_polygons(FoamCase(case))
     assert sorted(cells.tolist()) == [0, 1]
     assert all(p.shape == (4, 2) for p in polys)
+
+
+def test_mesh_geometry_equals_the_sums_over_each_face_and_cell():
+    """Faces of 3, 4 and 5 corners: two cells, a house-shaped prism and a pyramid on its side."""
+    house = np.array([(0, 0), (1, 0), (1, 1), (.5, 1.5), (0, 1)], float)
+    points = np.vstack([np.c_[house, np.zeros(5)], np.c_[house, np.ones(5)], [(2, .5, .5)]]) + (3, -2, 1)
+    faces = [(1, 2, 7, 6), (4, 3, 2, 1, 0), (5, 6, 7, 8, 9), (0, 1, 6, 5), (2, 3, 8, 7), (3, 4, 9, 8), (4, 0, 5, 9),
+             (2, 1, 10), (7, 2, 10), (6, 7, 10), (1, 6, 10)]
+    case = FoamCase("unused")
+    case.__dict__.update(points=points, faces=[np.array(f) for f in faces], owner=np.array([0] * 7 + [1] * 4), neighbour=np.array([1]))
+    area = [sum(np.cross(points[f[i]], points[f[(i + 1) % len(f)]]) for i in range(len(f))) / 2 for f in faces]
+    assert case.face_areas == pytest.approx(np.array(area)) and case.face_areas[0] == pytest.approx([1, 0, 0])
+    assert case.face_centres == pytest.approx(np.array([points[list(f)].mean(axis=0) for f in faces]))
+    assert case.cell_centres == pytest.approx(np.array([points[:10].mean(axis=0), points[[1, 2, 6, 7, 10]].mean(axis=0)]))

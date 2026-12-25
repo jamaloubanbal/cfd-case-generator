@@ -145,31 +145,27 @@ class FoamCase:
 
     @cached_property
     def face_centres(self) -> np.ndarray:
-        pts = self.points
-        return np.array([pts[f].mean(axis=0) for f in self.faces])
+        """Mean of each face's corners."""
+        a, _, first = self.corners
+        return np.add.reduceat(self.points[a], first) / np.diff(np.append(first, len(a)))[:, None]
 
     @cached_property
     def face_areas(self) -> np.ndarray:
         """Area vectors (pointing out of the owner cell), via the polygon cross-product sum."""
-        pts = self.points
-        out = np.empty((len(self.faces), 3))
-        for i, f in enumerate(self.faces):
-            p = pts[f]
-            out[i] = 0.5 * np.cross(p, np.roll(p, -1, axis=0)).sum(axis=0)
-        return out
+        a, b, first = self.corners
+        return 0.5 * np.add.reduceat(np.cross(self.points[a], self.points[b]), first)
 
     @cached_property
     def cell_centres(self) -> np.ndarray:
         """Cell centres as the mean of each cell's unique vertices (exact for hexes/prisms of
         uniform shape, a close approximation otherwise)."""
-        cell_pts: list[set] = [set() for _ in range(self.n_cells)]
-        nb = self.neighbour
-        for i, f in enumerate(self.faces):
-            cell_pts[self.owner[i]].update(f.tolist())
-            if i < nb.size:
-                cell_pts[nb[i]].update(f.tolist())
-        pts = self.points
-        return np.array([pts[list(s)].mean(axis=0) for s in cell_pts])
+        a, _, first = self.corners
+        size, inner = np.diff(np.append(first, len(a))), len(self.neighbour)
+        cell = np.concatenate([np.repeat(self.owner, size), np.repeat(self.neighbour, size[:inner])])
+        corner = np.concatenate([a, a[:size[:inner].sum()]])
+        cell, corner = np.divmod(np.unique(cell * len(self.points) + corner), len(self.points))      # each corner once
+        return np.column_stack([np.bincount(cell, self.points[corner, i], self.n_cells) for i in range(3)]) \
+            / np.bincount(cell, minlength=self.n_cells)[:, None]
 
     @cached_property
     def corners(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
