@@ -112,6 +112,15 @@ def hot_side(description: str | None, bcs: list[dict]) -> str | None:
     return None
 
 
+def heat_layer(hot: float, cold: float, height: float, nu: float, prandtl: float = 0.713) -> float:
+    """Thickness [m] of the air along the heated walls that carries the heat: height / Nusselt number, with
+    Nu = 0.142 Ra^0.299 (a fit for square cavities; above Ra ~ 1e9 it is on the high, so on the safe side)."""
+    if not (hot > cold and height > 0 and nu > 0):
+        return math.inf
+    rayleigh = 9.81 * (hot - cold) / ((hot + cold) / 2) * height ** 3 * prandtl / nu ** 2
+    return height / max(1.0, 0.142 * rayleigh ** 0.299)
+
+
 def _set_temperatures(a: dict, hot: float, cold: float) -> None:
     """The two walls get their temperatures; every other wall is adiabatic."""
     bcs = a["boundary_conditions"]

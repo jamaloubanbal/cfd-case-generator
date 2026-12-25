@@ -38,6 +38,9 @@ _VERDICT = {0: "trustworthy", 1: "questionable", 2: "unreliable"}
 _TRANSIENT = {"pimpleFoam", "interFoam"}
 _NO_FLOW = 1e-9                         # m/s: below this nothing flows (micro-channels have about 1e-6)
 _STILL_CHANGING = 0.01                  # velocity change per 100 iterations; settled runs end below 0.003
+_HEAT_APART = 0.05           # closed buoyant case: heat given and taken may differ by this share
+_HEAT_MOVED = 0.02           # …and their mean may move by this share over the last saved results
+_CELLS_IN_HEAT_LAYER = 3     # wall cells must be at least this many times thinner than the layer that carries the heat
 _STILL_TO_COME = 0.05                   # estimated change if the run went on for as long again (see postprocess/drift.py)
 _Y_PLUS_RESOLVED = 5                    # mean y⁺ up to which the flow is calculated down to the wall
 _SEPARATED = 0.01                       # share of the wall area with backflow worth a note
@@ -146,6 +149,8 @@ def review(case_dir: str | Path) -> Review:
     _check_size(r, case, analysis, description)
     _check_mass(r, case, t)
     _check_yplus(r, case, t, analysis, case_dir)
+    if not transient and app == "buoyantSimpleFoam":
+        _check_wall_heat(r, case, t, analysis)
     if not transient:
         _check_separation(r, case, t, analysis, case_dir)
     u_ref = inlet_speed or _buoyant_velocity(case, t, analysis) or analysis.get("characteristic_velocity")
@@ -378,6 +383,79 @@ def _buoyant_velocity(case, t: str, analysis: dict) -> float | None:
     return math.sqrt(9.81 * dT / Tm * L) if dT > 0 and Tm > 0 else None
 
 
+def _is_closed(case) -> bool:
+    """No opening and temperatures: natural convection in a box."""
+    return ((case.path / "constant/thermophysicalProperties").exists()
+            and not any(b["type"] == "patch" and b["nFaces"] for b in case.boundary.values()))
+
+
+def _check_wall_heat(r: Review, case, t: str, analysis: dict) -> None:
+    """Closed buoyant case: what the hot walls give and the cold walls take, whether the two agree and have stopped
+    changing, and whether the wall cells are thin enough to resolve the layer that carries the heat."""
+    from app.postprocess.wall_heat import wall_heat
+    if not _is_closed(case):
+        return
+    walls = [p for p, b in case.boundary.items() if b["type"] == "wall" and b["nFaces"]]
+    kinds = {p: _patch_type(case.path, p, f"{t}/T") for p in walls}
+    fixed = [p for p in walls if kinds[p] == "fixedValue"]
+    if len(fixed) < 2 or any(k not in ("fixedValue", "zeroGradient") for k in kinds.values()):
+        return                                                   # another source of heat: nothing to balance
+    results = []
+    for time in sorted((x for x in case.times() if 0 < float(x) <= float(t)), key=float)[-3:]:
+        try:
+            heat = wall_heat(case, time, fixed)
+        except (OSError, ValueError, KeyError):
+            continue
+        if heat:
+            results.append((time, heat, sum(max(h.power, 0) for h in heat.values()),
+                            -sum(min(h.power, 0) for h in heat.values())))
+    if not results or results[-1][0] != t:
+        return
+    _, heat, given, taken = results[-1]
+    hot, cold = max(heat.values(), key=lambda h: h.temperature), min(heat.values(), key=lambda h: h.temperature)
+    difference = hot.temperature - cold.temperature
+    if difference <= 0 or not math.isfinite(given + taken) or min(given, taken) <= 0:
+        return
+    apart = abs(given - taken) / max(given, taken)
+    means = [(g + k) / 2 for _, _, g, k in results]
+    moved = (max(means) - min(means)) / means[-1] if len(means) > 1 else None
+    facts = {"given_W": float(f"{given:.4g}"), "taken_W": float(f"{taken:.4g}"), "difference": round(apart, 4)}
+    if moved is not None:
+        facts["last_change"] = round(moved, 4)
+    said = f"The warm walls give {given:.3g} W and the cold walls take {taken:.3g} W"
+    if any(b["type"] in ("empty", "wedge") for b in case.boundary.values()):
+        said += " (over the depth of the 2-D mesh)"
+    if analysis.get("geometry_type") == "cavity" and len(heat) == 2:
+        depth, width = float(np.ptp(case.points[:, 2])), float(np.ptp(case.points[:, 0]))
+        nu = [abs(h.power) / h.area * width / (h.conductivity * difference) for h in (hot, cold)]
+        facts["nusselt"] = {"hot": round(nu[0], 2), "cold": round(nu[1], 2)}
+        said = (f"The hot wall gives {given / depth:.3g} W per metre of depth and the cold wall takes {taken / depth:.3g} "
+                f"(average Nusselt number {nu[0]:.3g} and {nu[1]:.3g})")
+    said += f", {apart:.1%} apart" + (f"; their mean moved by {moved:.1%} over the last {len(means)} saved results."
+                                      if moved is not None else ".")
+    problems = []
+    if apart > _HEAT_APART:
+        problems.append("In a closed steady case the two must agree: this is not a final result.")
+    if moved is not None and moved > _HEAT_MOVED:
+        problems.append("The heat is still changing.")
+    # Without help from a wall function the wall cells must resolve the layer: height of the layer = k ΔT / q
+    coarse = [(h.cell, h.conductivity * difference / (abs(h.power) / h.area)) for h in (hot, cold)
+              if h.modelled < 1.5 and h.power]
+    coarse = [(c, layer) for c, layer in coarse if c > layer / _CELLS_IN_HEAT_LAYER]
+    if coarse:
+        cell, layer = max(coarse, key=lambda x: x[0] / x[1])
+        facts["wall_cell_over_layer"] = round(cell / layer, 2)
+        problems.append(f"The wall cells ({cell * 1000:.2g} mm) are too thick for the layer of air that carries the heat "
+                        f"(about {layer * 1000:.2g} mm), so the heat can be far off even if it balances: use thinner cells "
+                        "at the walls.")
+    r.facts["wall_heat"] = facts
+    unsteady = any(c.name == "Steady flow" and c.status == "warn" for c in r.checks)
+    ahead = (r.facts.get("estimated_change_to_come") or {}).get("temperature", 1.0)
+    if not problems and unsteady and moved is not None and ahead <= _STILL_TO_COME:
+        said += " The heat has settled, although the air still moves around in parts of the case."
+    r.add("Wall heat", "warn" if problems else "pass", " ".join([said, *problems]))
+
+
 def _check_mass(r: Review, case, t: str) -> None:
     open_patches = [p for p, b in case.boundary.items() if b["type"] == "patch" and b["nFaces"]]
     if not (case.path / t / "phi").exists() or not open_patches:
@@ -451,7 +529,8 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
     if model == "kEpsilon":
         if mean < 11:
             r.add("Wall y⁺", "warn", f"y⁺ {span}: too fine for k-ε wall functions (30–300). "
-                                     "Use kOmegaSST or a coarser first cell.")
+                                     + ("Use kOmegaSST: thicker cells would miss the layer that carries the heat."
+                                        if _is_closed(case) else "Use kOmegaSST or a coarser first cell."))
         elif mean > 300:
             r.add("Wall y⁺", "warn", f"y⁺ {span}: above the wall-function range (30–300); refine near walls.")
         else:

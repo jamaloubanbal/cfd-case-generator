@@ -853,6 +853,7 @@ class BaseCaseGenerator(ABC):
         if ks and math.isfinite(y1):
             # rough wall functions need the wall-cell centre above the roughness elements
             y1 = max(y1, 2.0 * float(ks))
+        y1 = min(y1, ctx.get("_wall_cell", math.inf))         # natural convection: no inlet speed to size it from
         if ctx.get("geometry_type") == "channel" and not ctx.get("_ny_user"):
             # …but never wall cells over 500× longer than high (checkMesh fails above 1000):
             # at Re ~1e7 the y⁺ target gave aspect ratios of 6000.

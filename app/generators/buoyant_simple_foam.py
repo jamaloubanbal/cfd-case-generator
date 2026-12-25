@@ -9,7 +9,7 @@ import math
 from pathlib import Path
 
 from .base import BaseCaseGenerator
-from app.heated_cavity import wall_temperatures
+from app.heated_cavity import heat_layer, wall_temperatures
 from app.naming import is_inlet_name
 
 
@@ -17,6 +17,10 @@ from app.naming import is_inlet_name
 SUTHERLAND_AIR = (1.458e-6, 110.4)
 PLUME_ITERATIONS = 15000
 TURBULENT_ITERATIONS = 10000      # a tall turbulent cavity was still changing by 2 % per 100 iterations after 2000
+CELLS_IN_LAYER = 10               # equal cells are kept as long as this many fit into the layer that carries the heat
+CELLS_IN_TALL_LAYER = 5           # …and in a tall narrow cavity this many: thin cells gave the same heat there (1.5 m x 0.1 m)
+THIN_WALL_CELLS = 80              # else cells across a square cavity, thin at the walls…
+WALL_CELL = 1 / 14                # …where they have this share of that layer: Nusselt number at Ra 1e6 and 1e7 within 1 %
 LONGEST_CELL = 4                  # length over width of the cells along the long side of a tall or wide cavity
 
 
@@ -139,6 +143,16 @@ class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
             else:
                 nx = max(ny, round(nx * max(ratio, 1 / LONGEST_CELL)))
 
+        if ctx["geometry_type"] == "cavity":
+            # The larger the cavity, the thinner the layer that carries the heat: 50 equal cells put one 15 mm cell
+            # over the whole layer of a 0.75 m cavity, and the heat came out 30 % below the measured one.
+            layer, refine = heat_layer(T_hot, T_cold, domain_y, nu), ctx["_refine"]
+            enough = CELLS_IN_TALL_LAYER if domain_y > LONGEST_CELL * domain_x else CELLS_IN_LAYER
+            if domain_x / nx * refine > layer / enough:
+                if counts.get("nx") is None and counts.get("ny") is None:
+                    nx, ny = (max(round(THIN_WALL_CELLS * refine), n) for n in (nx, ny))    # the long side has enough
+                ctx["_wall_cell"] = layer * WALL_CELL / refine           # refinement scales the whole mesh, wall cells too
+
         omega_inlet = eps_inlet / (0.09 * max(k_inlet, 1e-30))
         nuTilda_inlet = nu * 3.0
         ctx.update(
@@ -160,7 +174,7 @@ class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
             ny=ny,
             nz=nz,
         )
-        if ctx["turb_model"] != "laminar":
+        if ctx["turb_model"] != "laminar" or "_wall_cell" in ctx:       # thin cells settle slowly too
             ctx["n_iterations"] = TURBULENT_ITERATIONS
         ctx["hot_on_right"] = analysis.get("hot_side") == "right"
         self._build_geometry_extra(ctx["geometry_type"], analysis, ctx)

@@ -99,8 +99,8 @@ def test_mesh_and_iterations_of_a_tall_cavity():
     ctx = Buoyant()._build_context(a)
     assert ctx["n_iterations"] == 10000
     height, width = 1.5 / ctx["ny"], 0.1 / ctx["nx"]
-    assert 3.5 < height / width <= 4.05
-    square = Buoyant()._build_context(copy.deepcopy(BSF_ANALYSIS) | {"turb_model": "laminar"})
+    assert 3.5 < height / width <= 4.05 and "_wall_cell" not in ctx
+    square = Buoyant()._build_context(copy.deepcopy(BSF_ANALYSIS) | {"turb_model": "laminar", "characteristic_length": 0.02})
     assert (square["nx"], square["ny"]) == (50, 50) and "n_iterations" not in square
 
 

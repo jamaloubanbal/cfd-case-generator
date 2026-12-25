@@ -95,8 +95,11 @@ flowchart LR
      description replace different ones from the model; the hot wall is on the right when the description says so
      (else on the left); a cavity heated from below is reported as not represented
      ([`heated_cavity.py`](../app/heated_cavity.py))
-   - turbulent natural convection may take 10,000 iterations (laminar: 2,000; the run stops earlier once converged), and
-     the default mesh of a tall or wide cavity has cells up to 4 times longer along it than across
+   - turbulent natural convection may take 10,000 iterations (laminar on equal cells: 2,000; the run stops earlier once converged), and
+     the default mesh of a tall or wide cavity has longer cells along it than across (4 times)
+   - the larger a heated cavity, the thinner the layer of air along its walls that carries the heat: where 50 equal cells
+     would leave fewer than about 10 in that layer (from roughly 5 cm on), the default becomes 80 cells across (80 × 80 for a
+     square), thin at all four walls. In a cavity more than 4 times as high as wide, 5 in the layer are enough. Stated cell counts are kept, with thin wall cells
    - for single-box meshes, the domain follows the geometry's dimensions and cell counts
      written in the description ("80 × 200 cells") are used
    - what the case cannot represent (a geometry feature, an extra inlet or outlet, a viscosity law, LES, a transient
@@ -561,6 +564,7 @@ judges a case after it has run, from its results and the request saved with it
 | Steady flow | Steady runs that stop at `endTime`: the change of the velocity between the last two saved results; a warning above 1 % per 100 iterations. All steady runs, also those that met their residual targets: the change still to come if the run went on for as many iterations again, estimated from how fast the changes between the last three saved results die out; a warning above 5 % of the velocity, or of the temperature range in buoyant flow. Small residuals alone do not exclude a slow drift. The estimate tends to be too low early in a run, and needs three saved results ([`drift.py`](../app/postprocess/drift.py)) |
 | Mass balance | Net `phi` through the open boundaries, as a fraction of the inflow |
 | Wall y⁺ | From the wall-adjacent cells as in OpenFOAM's `yPlus`: with k-based wall functions from k in the log layer and from the wall shear below it, otherwise from the wall shear; against the model's range. If the walls differ by more than a factor of 3, the value of each is given: the mean can hide a fine wall behind a coarse one |
+| Wall heat | Closed cases with natural convection: the heat given by the warm walls and taken by the cold ones, with the average Nusselt number for the built-in cavity. A warning if they differ by more than 5 %, if their mean moved by more than 2 % over the last three saved results, or if the wall cells are thicker than a third of the layer that carries the heat ([`wall_heat.py`](../app/postprocess/wall_heat.py)). It can pass while *Steady flow* warns: the heat may have settled although the air still moves in the corners |
 | Separation | A note, which does not change the verdict: steady k-ω SST with wall functions (mean y⁺ above 5) and backflow along at least 1 % of the area of the walls with a mean y⁺ above 5. On a smooth wall such a case can settle on a wrong answer that passes all other checks; a mesh with y⁺ about 1 tells. Backflow is judged against the fastest flow in front of each wall face ([`separation.py`](../app/postprocess/separation.py)) |
 | Fields | NaN, velocities over 10× the inflow, negative k, alpha outside [0, 1] |
 
