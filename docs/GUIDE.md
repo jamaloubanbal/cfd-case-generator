@@ -539,6 +539,7 @@ judges a case after it has run, from its results and the request saved with it
 |---|---|
 | Request | Inlet speed read from `0/U`, Re and Mach computed from it, against the speed (m/s, cm/s, mm/s, km/h, ft/s, mph or knots), Re or Mach stated in the description |
 | Convergence | Steady: residual control met, or final residuals; transient: final Courant number |
+| Steady flow | Steady runs that stop at `endTime`: the change of the velocity between the last two saved results; a warning above 1 % per 100 iterations. Small residuals alone do not exclude a slow drift |
 | Mass balance | Net `phi` through the open boundaries, as a fraction of the inflow |
 | Wall y⁺ | From the wall-adjacent cells as in OpenFOAM's `yPlus`: with k-based wall functions from k in the log layer and from the wall shear below it, otherwise from the wall shear; against the model's range |
 | Fields | NaN, velocities over 10× the inflow, negative k, alpha outside [0, 1] |

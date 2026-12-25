@@ -7,6 +7,7 @@ suit. ``review(case_dir)`` reads the results and computes, in Python:
 
 * **request vs simulation**: the speed, Re and Mach in the description against the files;
 * **convergence**: final residuals, whether the solver met its tolerances, the Courant number;
+* **steady flow**: how much the velocity still changes between the last two saved results;
 * **mass balance**: net flux through the open boundaries;
 * **wall y⁺**: from the near-wall cells, against the model's valid range;
 * **field sanity**: NaN, velocities far above the inflow, negative k, alpha out of [0, 1].
@@ -35,6 +36,7 @@ _RANK = {"pass": 0, "info": 0, "warn": 1, "fail": 2}
 _VERDICT = {0: "trustworthy", 1: "questionable", 2: "unreliable"}
 _TRANSIENT = {"pimpleFoam", "interFoam"}
 _NO_FLOW = 1e-9                         # m/s: below this nothing flows (micro-channels have about 1e-6)
+_STILL_CHANGING = 0.01                  # velocity change per 100 iterations; settled runs end below 0.003
 _Y_PLUS_LAMINAR = 11.53       # where the viscous and log layers meet (κ = 0.41, E = 9.8), as in OpenFOAM
 
 
@@ -128,10 +130,11 @@ def review(case_dir: str | Path) -> Review:
     transient = app in _TRANSIENT or bool(analysis.get("is_transient"))
 
     _check_convergence(r, log, transient, parse_foam_log(log), _idle_components(case, t))
-    conv = r.checks[-1]
-    if (not transient and conv.name == "Convergence" and conv.status in ("warn", "fail")
-            and analysis.get("geometry_type") in ("cylinder", "rectangular_obstacle")):
-        conv.message += (" Likely cause: the wake of the bluff body sheds vortices, so the flow has "
+    if not transient and "converged in" not in r.checks[-1].message and r.checks[-1].status != "fail":
+        _check_settled(r, case, t)
+    unsettled = [c for c in r.checks if c.name in ("Convergence", "Steady flow") and c.status in ("warn", "fail")]
+    if not transient and unsettled and analysis.get("geometry_type") in ("cylinder", "rectangular_obstacle"):
+        unsettled[-1].message += (" Likely cause: the wake of the bluff body sheds vortices, so the flow has "
                          "no steady solution; use a transient solver (pimpleFoam).")
     inlet_speed = _check_request(r, case, analysis, description, case_dir)
     _check_size(r, case, analysis, description)
@@ -197,6 +200,33 @@ def _check_convergence(r: Review, log: str, transient: bool, parsed: dict,
                                      f"{worst:.2g}. Run longer or check the mesh and schemes.")
     else:
         r.add("Convergence", "fail", f"Not converged: {worst_f} residual {worst:.2g} at the end.")
+
+
+def _check_settled(r: Review, case, t: str) -> None:
+    """Steady run that stopped at endTime: does the velocity still change?  Small residuals do not
+    exclude it: they measure one iteration, and a slow drift adds up over hundreds of them."""
+    earlier = [s for s in case.times() if 0 < float(s) <= float(t) - 50]       # closer results say too little
+    if not earlier:
+        return
+    try:
+        old, new = (np.atleast_2d(case.field("U", s)) for s in (earlier[-1], t))
+    except Exception:
+        return
+    speed = float(np.sqrt((new ** 2).sum(1).mean()))
+    if old.shape != new.shape or not np.isfinite(speed) or speed < _NO_FLOW:
+        return
+    steps = float(t) - float(earlier[-1])
+    change = float(np.sqrt(((new - old) ** 2).sum(1).mean())) / speed * 100 / steps
+    if not math.isfinite(change):
+        return
+    r.facts["velocity_change_per_100_iterations"] = float(f"{change:.3g}")
+    said = f"{change:.1%}" if change >= 0.001 else "less than 0.1%"
+    if change > _STILL_CHANGING:
+        r.add("Steady flow", "warn", f"The flow was still changing when the run stopped: the velocity moved by {said} "
+                                     f"per 100 iterations (iterations {earlier[-1]} to {t}). This is not a final "
+                                     "result: run longer. If it never settles, the flow may have no steady solution.")
+    else:
+        r.add("Steady flow", "pass", f"The flow has settled: the velocity moved by {said} per 100 iterations at the end.")
 
 
 def _inlet_patches(case) -> list[str]:
