@@ -24,6 +24,7 @@ class Profile:
     points: np.ndarray                     # (n, 3) [m]
     values: np.ndarray                     # (n,) or (n, 3); a row of NaN where the line leaves the mesh
     outside: float                         # part of the line that lies outside the mesh, 0..1
+    inside: list[tuple[float, float]]      # the parts in the mesh: distances from the start [m]
 
 
 def _reach(case: FoamCase, a: np.ndarray, d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -123,7 +124,7 @@ def profile(case: FoamCase, name: str, time: str, start, end, values: np.ndarray
                     return
 
     hits = _boundary_hits(case, a, d)
-    outside, last = 0.0, None
+    outside, last, inside = 0.0, None, []
     for i, (c, lo, hi) in enumerate(parts):
         c = int(c)
         gap = lo - (last[2] if last else 0.0)
@@ -135,7 +136,9 @@ def profile(case: FoamCase, name: str, time: str, start, end, values: np.ndarray
             rows.append(((lo + last[2]) / 2, np.full(np.shape(v)[1:], np.nan)))
         if left or last is None:
             outside += gap
+            inside.append((lo * length, hi * length))
             boundary_point(c, lo)
+        inside[-1] = inside[-1][0], hi * length
         s, dx, dv = (lo + hi) / 2, [], []
         for f in faces_of[c]:
             if f < nb:
@@ -159,4 +162,4 @@ def profile(case: FoamCase, name: str, time: str, start, end, values: np.ndarray
     boundary_point(int(last[0]), last[2])
     outside += 1 - last[2]
     s = np.array([r[0] for r in rows])
-    return Profile(s * length, a + s[:, None] * d, np.array([r[1] for r in rows]), float(max(0.0, outside)))
+    return Profile(s * length, a + s[:, None] * d, np.array([r[1] for r in rows]), float(max(0.0, outside)), inside)

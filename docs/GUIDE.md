@@ -485,7 +485,9 @@ nothing has to be run again:
   (for a velocity, the file holds all its components). There is one point in each cell the line crosses,
   so its detail is that of the mesh: the value there is the cell's value corrected with its gradient. Where the line
   meets a wall or an opening, the boundary value is added; with wall functions, the speed therefore drops from the first
-  cell to zero in one step. Parts of the line outside the mesh are left out, and the page says how much.
+  cell to zero in one step. The line is solid on the picture where it is inside the mesh and dotted elsewhere; the
+  curve is grey there. It goes across the plane shown until you type an end point; then it stays where you put
+  it, and in another plane only the point where it goes through that plane is drawn.
 
 On the laminar benchmarks below, 80 % of the way along, profiles drawn this way are within 0.1 % (channel) and
 0.2 % (pipe) of the maximum speed of the exact parabola.

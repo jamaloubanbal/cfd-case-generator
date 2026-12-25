@@ -140,24 +140,50 @@ def _fields(case_dir: Path) -> None:
         return
     mesh = r.front if plane is None else (plane.polygons, plane.cells)
     picture = st.container()
-    ends = None
+    ends = line = problem = None
     if st.checkbox("Draw a profile: the values along a line", key=key("line")):
         ends = _line_boxes(r, plane, mesh, key)
+        try:
+            line = profile(r.case, name, time, *ends, values=values)
+        except ValueError as exc:                 # it misses the mesh
+            problem = str(exc)
     title = f"{label} at t = {float(time):g}"
     axis_label = f"{label} [{unit}]" if unit else label
     with picture:
         _picture(r.case, mesh, plane, shown, title, axis_label, "RdBu_r" if component is not None else
-                 _COLOURS.get(name, "viridis"), ends)
+                 _COLOURS.get(name, "viridis"), ends, line)
         notes = ([plane.text] if plane else []) + \
                 (["The pressure is divided by the density: multiply it by the density to get Pa."]
                  if name in ("p", "p_rgh") and unit == "m²/s²" else [])
+        if ends and not _in_plane(r.case, plane, ends):
+            dot, corners = _crossing(plane, ends), np.vstack(mesh[0])
+            seen = dot is not None and np.all((corners.min(0) <= dot[list(plane.axes)]) & (dot[list(plane.axes)] <= corners.max(0)))
+            notes.append("The line of the profile is not in this plane: " + (
+                "the red dot is where it goes through it." if seen else "it does not reach it." if dot is None else
+                "it goes through it beside the mesh."))
         if notes:
             st.caption(" ".join(notes))
-    if ends:
-        _profile(r, case_dir, name, component, time, values, label, axis_label, unit, plane, ends, key)
+    if problem:
+        st.warning(problem, icon="⚠️")
+    elif line:
+        _profile(line, name, component, time, axis_label, unit, ends, key)
 
 
-def _picture(case, mesh, plane, values, title, label, colours, ends) -> None:
+def _in_plane(case, plane, ends) -> bool:
+    return plane is None or max(abs(p[plane.normal] - plane.position) for p in ends) < 1e-3 * np.ptp(case.points, axis=0).max()
+
+
+def _crossing(plane, ends) -> np.ndarray | None:
+    """Where the line goes through the plane."""
+    a, b = np.array(ends, float)
+    k = plane.normal
+    if a[k] == b[k]:
+        return None
+    s = (plane.position - a[k]) / (b[k] - a[k])
+    return a + s * (b - a) if 0 <= s <= 1 else None
+
+
+def _picture(case, mesh, plane, values, title, label, colours, ends, line=None) -> None:
     from matplotlib.figure import Figure          # not pyplot, which is not thread-safe
     w, h = np.ptp(np.vstack(mesh[0]), axis=0)
     fig = Figure(figsize=(9, 3.6 if plane is None else min(max(9 * h / w, 3.6), 6)))
@@ -168,71 +194,124 @@ def _picture(case, mesh, plane, values, title, label, colours, ends) -> None:
     ax.set_title(title, fontsize=10)
     ax.set_xlabel(f"{_AXES[right]} [m]")
     ax.set_ylabel(f"{_AXES[up]} [m]")
-    if ends:
-        p = np.array(ends)[:, [right, up]]
-        ax.plot(p[:, 0], p[:, 1], "-o", color="red", lw=1.5, ms=4, mec="white", mew=0.6, clip_on=False)
-        middle = np.mean([ax.get_xlim(), ax.get_ylim()], axis=1)
-        for q, text, side in zip(p, ("start", "end"), (-1, 1)):       # on either side of the line, towards the inside
-            ax.annotate(text, q, xytext=(5 * side, -9 if q[1] > middle[1] else 3), textcoords="offset points", color="red",
-                        fontsize=8, ha="left" if side > 0 else "right", bbox={"fc": "white", "ec": "none", "alpha": 0.75, "pad": 1})
+    if ends and _in_plane(case, plane, ends):
+        _draw_line(ax, np.array(ends, float)[:, [right, up]], line.inside if line else [])
+    elif ends and (dot := _crossing(plane, ends)) is not None:
+        ax.plot(dot[right], dot[up], "o", color="red", ms=7, mec="white", mew=1)      # cut off if it is beyond the picture
     fig.tight_layout()
     st.pyplot(fig)
 
 
-def _line_boxes(r: _Results, plane, mesh, key) -> tuple[list[float], list[float]]:
-    """The two ends of the line.  Default: straight across the picture, halfway along its longer side."""
+def _draw_line(ax, p: np.ndarray, inside: list[tuple[float, float]]) -> None:
+    """The line of the profile: solid where it is in the mesh, dotted elsewhere.  A line that goes far beyond
+    the mesh is cut off at the edge of the picture, which grows by a tenth at most."""
+    for lim, set_lim, q in ((ax.get_xlim(), ax.set_xlim, p[:, 0]), (ax.get_ylim(), ax.set_ylim, p[:, 1])):
+        size = 0.1 * max(np.ptp(ax.get_xlim()), np.ptp(ax.get_ylim()))
+        lo, hi = max(min(lim[0], q.min() - size / 2), lim[0] - size), min(max(lim[1], q.max() + size / 2), lim[1] + size)
+        set_lim(lo if q.min() < lim[0] else lim[0], hi if q.max() > lim[1] else lim[1])
+    ax.plot(p[:, 0], p[:, 1], ":", color="red", lw=1.2)
+    length = np.linalg.norm(p[1] - p[0])
+    for part in inside:
+        q = p[0] + np.outer(np.array(part) / length, p[1] - p[0])
+        ax.plot(q[:, 0], q[:, 1], "-", color="red", lw=2)
+    x, y = ax.get_xlim(), ax.get_ylim()
+    for q, text, side in zip(p, ("start", "end"), (-1, 1)):           # on either side of the line, inside the picture
+        side = -side if not 0.08 < (q[0] - x[0]) / (x[1] - x[0]) + 0.04 * side < 0.92 else side
+        if x[0] <= q[0] <= x[1] and y[0] <= q[1] <= y[1]:
+            ax.plot(*q, "o", color="red", ms=4, mec="white", mew=0.6, clip_on=False)
+            ax.annotate(text, q, xytext=(5 * side, -9 if q[1] > np.mean(y) else 3), textcoords="offset points", color="red",
+                        fontsize=8, ha="left" if side > 0 else "right", bbox={"fc": "white", "ec": "none", "alpha": 0.75, "pad": 1})
+
+
+def _default_line(r: _Results, plane, mesh) -> tuple[list[float], list[float]]:
+    """Straight across the picture, halfway along its longer side, from one edge of the mesh to the other."""
     corners = np.vstack(mesh[0])
     lo, hi = corners.min(0), corners.max(0)
     right, up = plane.axes if plane else (0, 1)
     along, across = (0, 1) if hi[0] - lo[0] >= hi[1] - lo[1] else (1, 0)
+
+    def widest(axis: int, polygons) -> list[float]:       # the plane can cut the mesh in several places: take one
+        parts: list[list[float]] = []
+        for a, b in sorted((q[:, axis].min(), q[:, axis].max()) for q in polygons):
+            if parts and a <= parts[-1][1] + 1e-6 * (hi - lo).max():
+                parts[-1][1] = max(b, parts[-1][1])
+            else:
+                parts.append([a, b])
+        return max(parts, key=lambda q: q[1] - q[0])
+
+    middle = sum(widest(along, mesh[0])) / 2
+    edges = widest(across, [q for q in mesh[0] if q[:, along].min() <= middle <= q[:, along].max()])
     start = np.zeros(3)
     if plane:
         start[plane.normal] = plane.position
     elif not r.wedge:
         start[2] = (r.case.points[:, 2].min() + r.case.points[:, 2].max()) / 2
-    start[(right, up)[along]] = (lo[along] + hi[along]) / 2
+    start[(right, up)[along]] = middle
     end = start.copy()
-    start[(right, up)[across]], end[(right, up)[across]] = lo[across], hi[across]
+    start[(right, up)[across]], end[(right, up)[across]] = edges
+    zero = 1e-9 * (hi - lo).max()                 # rounding errors of the mesh: 0, not -6e-18
+    return tuple([float(f"{v:.6g}") if abs(v) > zero else 0.0 for v in q] for q in (start, end))
+
+
+def _line_boxes(r: _Results, plane, mesh, key) -> tuple[list[float], list[float]]:
+    """The two ends of the line.  It goes across the plane shown, until the user types an end: then the whole
+    line stays where it is when the plane changes."""
+    own = st.session_state.get(key("own_line"))
+    ends = own or _default_line(r, plane, mesh)
+    where = "own" if own else f"{plane.normal}_{plane.position}" if plane else ""
+    turn = st.session_state.get(key("line_turn"), 0)
     free = [i for i in range(3) if i != r.flat and not (r.wedge and i == 2)]
-    step = float((hi - lo).max()) / 50
-    typed = st.session_state.setdefault(key("typed"), {})     # kept when the plane moves; the defaults follow it
-    where = f"{plane.normal}_{plane.position}" if plane else ""
+    lo, hi = r.case.points.min(0), r.case.points.max(0)
     out = []
-    for name, point in (("Start", start), ("End", end)):
+    for name, point in zip(("Start", "End"), ends):
+        point = list(point)
         for box, i in zip(st.columns(len(free)), free):
-            default = typed.get((name, i), float(f"{point[i]:.6g}"))
-            point[i] = box.number_input(f"{name} {_AXES[i]} [m]", value=default, step=step, format="%.5g", key=key(f"{name}{i}_{where}"))
-            if point[i] != default:
-                typed[name, i] = float(point[i])
-        out.append([float(v) for v in point])
+            point[i] = float(box.number_input(f"{name} {_AXES[i]} [m]", value=point[i], step=float(hi[i] - lo[i]) / 50, format="%.5g",
+                                              key=key(f"{name}{i}_{where}_{turn}"),
+                                              help=f"The mesh goes from {lo[i]:.4g} to {hi[i]:.4g} m along {_AXES[i]}."))
+        out.append(point)
+    if out != [list(p) for p in ends]:
+        st.session_state[key("own_line")] = tuple(out)
+        own = out
+
+    def reset() -> None:
+        st.session_state[key("own_line")] = None
+        st.session_state[key("line_turn")] = turn + 1
+
+    if own:
+        st.button("Put the line back across the plane shown", key=key("line_reset"), on_click=reset)
     return out[0], out[1]
 
 
-def _profile(r, case_dir, name, component, time, values, label, axis_label, unit, plane, ends, key) -> None:
-    try:
-        line = profile(r.case, name, time, *ends, values=values)
-    except ValueError as exc:
-        st.warning(str(exc), icon="⚠️")
-        return
+def _profile(line, name, component, time, axis_label, unit, ends, key) -> None:
     a, b = np.array(ends)
-    moving = np.nonzero(np.abs(b - a) > 1e-9 * np.linalg.norm(b - a))[0]
+    length = np.linalg.norm(b - a)
+    moving = np.nonzero(np.abs(b - a) > 1e-9 * length)[0]
     if len(moving) == 1:                          # along x, y or z: show that coordinate
-        x, xtitle = line.points[:, moving[0]], f"{_AXES[moving[0]]} [m]"
+        k = moving[0]
+        first, last, xtitle = a[k], b[k], f"{_AXES[k]} [m]"
     else:
-        x, xtitle = line.distance, "distance from the start [m]"
+        first, last, xtitle = 0.0, length, "distance from the start [m]"
+    x = first + line.distance / length * (last - first)
     y = _pick(line.values, component)
-    inside = ~np.isnan(y)
-    df = pd.DataFrame({"x": x, "y": y, "part": np.cumsum(~inside)})[inside]
-    st.altair_chart(alt.Chart(df).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=18)).encode(
-        x=alt.X("x:Q", title=xtitle, scale=alt.Scale(zero=False)), y=alt.Y("y:Q", title=axis_label, scale=alt.Scale(zero=False)),
+    ok = ~np.isnan(y)
+    df = pd.DataFrame({"x": x, "y": y, "part": np.cumsum(~ok)})[ok]
+    # the whole line, in grey where it is outside the mesh
+    marks = np.concatenate([[0], np.ravel(line.inside), [length]]).reshape(-1, 2)
+    marks = marks[np.diff(marks)[:, 0] > 1e-3 * length] / length * (last - first) + first
+    scale = alt.Scale(domain=sorted([float(first), float(last)]), nice=False)
+    curve = alt.Chart(df).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=18)).encode(
+        x=alt.X("x:Q", title=xtitle, scale=scale), y=alt.Y("y:Q", title=axis_label, scale=alt.Scale(zero=False)),
         detail="part:N", order="x:Q",
-        tooltip=[alt.Tooltip("x:Q", title=xtitle, format=".4g"), alt.Tooltip("y:Q", title=axis_label, format=".4g")],
-    ).properties(height=300), width="stretch")
+        tooltip=[alt.Tooltip("x:Q", title=xtitle, format=".4g"), alt.Tooltip("y:Q", title=axis_label, format=".4g")])
+    if len(marks):
+        grey = alt.Chart(pd.DataFrame(marks, columns=["from", "to"])).mark_rect(color="#888888", opacity=0.2) \
+            .encode(x=alt.X("from:Q", title=xtitle, scale=scale), x2="to:Q")
+        curve = grey + curve
+    st.altair_chart(curve.properties(height=300), width="stretch")
     text = f"{len(df)} points: one in each cell the line crosses, plus the boundary value where it meets a wall or an opening."
-    if line.outside > 1e-3:
-        text += f" {100 * line.outside:.0f} % of the line is outside the mesh."
-    if plane and max(abs(p[plane.normal] - plane.position) for p in ends) > 1e-3 * np.ptp(r.case.points):
-        text += " The line is not in the plane shown: the picture shows where it is seen from the front."
+    if len(marks):
+        text += f" Grey: {100 * line.outside:.0f} % of the line is outside the mesh, so there is no value."
     st.caption(text)
     st.download_button("Download the profile (CSV)", _csv(line, name, unit), key=key("csv"),
                        file_name=f"profile_{name}_t{float(time):g}.csv", mime="text/csv")

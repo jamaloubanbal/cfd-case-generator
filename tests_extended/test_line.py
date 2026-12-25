@@ -3,6 +3,7 @@
 import copy
 import io
 import shutil
+import types
 
 import numpy as np
 import pandas as pd
@@ -108,12 +109,50 @@ def test_the_results_tab_draws_another_plane_and_a_profile(tmp_path):
     assert np.linalg.norm(inside[[0, -1]], axis=1) == pytest.approx([0, 0])      # the walls
     box("number_input", "End y").set_value(.05).run()
     box("selectbox", "Plane across").select(1).run()
-    assert not at.exception and "at y = " in at.caption[0].value and box("number_input", "End y").value == .05
+    assert not at.exception and "at y = " in at.caption[0].value and "not in this plane" in at.caption[0].value
+    kept = [list(ends[0]), [ends[1][0], .05, ends[1][2]]]                        # one number typed: the whole line stays
+    assert csv()[0] == kept
+    box("button", "Put the line back").click().run()
+    ends, line = csv()                                                          # now across the plane shown
+    assert not at.exception and "not in this plane" not in at.caption[0].value and ends[0][1] == ends[1][1] and line.outside < 1e-6
     box("selectbox", "Field").select("Pressure p").run()
     assert not at.exception and any("divided by the density" in c.value for c in at.caption)
     box("number_input", "Start x").set_value(9.).run()
     box("number_input", "End x").set_value(9.).run()
     assert not at.exception and any("does not cross the mesh" in w.value for w in at.warning)
+
+
+def test_the_picture_shows_which_part_of_the_line_is_in_the_mesh(monkeypatch):
+    from app.postprocess.cut import cut
+    from app.ui import explore
+    case, figures = _with(_duct(_u_bend, (60, 4, 5)), lambda x, y, z: 1 + 0 * x), []
+    monkeypatch.setattr(explore.st, "pyplot", figures.append)
+
+    def draw(plane, *ends):
+        try:
+            line = profile(case, "T", "1", *ends)
+        except ValueError:
+            line = None
+        explore._picture(case, (plane.polygons, plane.cells), plane, np.ones(case.n_cells), "t", "l", "viridis", ends, line)
+        ax = figures[-1].axes[0]
+        return ax, {s: [ln.get_xydata() for ln in ax.lines if ln.get_linestyle() == s] for s in ("-", ":")}, \
+            [ln.get_xydata() for ln in ax.lines if ln.get_marker() == "o"]
+
+    front = cut(case)                                                           # y = 0.5: the plane of the bend
+    ax, lines, dots = draw(front, (.5, front.position, -5), (.5, front.position, 5))
+    assert len(lines["-"]) == 2 and len(lines[":"]) == 1                        # both legs solid, the rest dotted
+    assert np.sort(np.abs(lines["-"][0][:, 1])) == pytest.approx([np.sqrt(9 - .25), np.sqrt(16 - .25)], abs=.01)
+    ax, lines, dots = draw(front, (.5, front.position, -100), (.5, front.position, 100))
+    assert not dots and np.ptp(ax.get_ylim()) < 8 * 1.25                        # cut off at the edge of the picture
+    ax, lines, dots = draw(front, (.5, 2., 3.5), (.5, -1., 3.5))                # goes through the plane
+    assert lines == {"-": [], ":": []} and dots[0][0] == pytest.approx([.5, 3.5])
+    ax, lines, dots = draw(front, (.5, .1, -5), (.5, .1, 5))                    # beside it
+    assert lines == {"-": [], ":": []} and not dots
+    r = types.SimpleNamespace(case=case, flat=None, wedge=False)
+    for k, at in ((0, 1.), (1, .5), (2, 3.2)):                                  # the default line lies in one leg
+        plane = cut(case, at=(k, at))
+        ends = explore._default_line(r, plane, (plane.polygons, plane.cells))
+        assert explore._in_plane(case, plane, ends) and profile(case, "T", "1", *ends).outside < .01
 
 
 def test_the_csv_file_holds_the_whole_vector():
