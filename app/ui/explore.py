@@ -13,6 +13,7 @@ import streamlit as st
 from app.postprocess import FoamCase
 from app.postprocess.cut import cut, flat_axis
 from app.postprocess.line import profile
+from app.postprocess.measurements import compare, guess, metres, read_table
 from app.postprocess.render import front_polygons, plot_cells
 
 _AXES = "xyz"
@@ -20,6 +21,7 @@ _NAMES = {"p": "Pressure p", "p_rgh": "Pressure p_rgh (without the weight of the
           "alpha.water": "Water fraction", "k": "Turbulent kinetic energy k", "epsilon": "Dissipation rate ε",
           "omega": "Specific dissipation rate ω", "nut": "Eddy viscosity νt", "rho": "Density"}
 _COLOURS = {"p": "coolwarm", "p_rgh": "coolwarm", "T": "inferno", "alpha.water": "Blues", "k": "magma"}
+_SERIES = {"Simulation": "#1f77d0", "Measurements": "#e8590c"}
 _KEPT = 4                                         # fields kept in memory
 
 
@@ -289,32 +291,102 @@ def _profile(line, name, component, time, axis_label, unit, ends, key) -> None:
     moving = np.nonzero(np.abs(b - a) > 1e-9 * length)[0]
     if len(moving) == 1:                          # along x, y or z: show that coordinate
         k = moving[0]
-        first, last, xtitle = a[k], b[k], f"{_AXES[k]} [m]"
+        first, last, along = a[k], b[k], _AXES[k]
+        xtitle = f"{along} [m]"
     else:
-        first, last, xtitle = 0.0, length, "distance from the start [m]"
+        first, last, along = 0.0, length, "distance"
+        xtitle = "distance from the start [m]"
     x = first + line.distance / length * (last - first)
     y = _pick(line.values, component)
     ok = ~np.isnan(y)
-    df = pd.DataFrame({"x": x, "y": y, "part": np.cumsum(~ok)})[ok]
+    df = pd.DataFrame({"x": x, "y": y, "part": np.cumsum(~ok), "series": "Simulation"})[ok]
     # the whole line, in grey where it is outside the mesh
     marks = np.concatenate([[0], np.ravel(line.inside), [length]]).reshape(-1, 2)
     marks = marks[np.diff(marks)[:, 0] > 1e-3 * length] / length * (last - first) + first
     scale = alt.Scale(domain=sorted([float(first), float(last)]), nice=False)
+    chart = st.container()
+    column = name if line.values.ndim == 1 else f"|{name}|" if component is None else f"{name}{_AXES[component]}"
+    points = _measurements(along, xtitle, column, axis_label, key)
+    colour = alt.Color("series:N", legend=alt.Legend(orient="top", title=None) if points is not None else None,
+                       scale=alt.Scale(domain=list(_SERIES), range=list(_SERIES.values())))
     curve = alt.Chart(df).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=18)).encode(
         x=alt.X("x:Q", title=xtitle, scale=scale), y=alt.Y("y:Q", title=axis_label, scale=alt.Scale(zero=False)),
-        detail="part:N", order="x:Q",
+        detail="part:N", order="x:Q", color=colour,
         tooltip=[alt.Tooltip("x:Q", title=xtitle, format=".4g"), alt.Tooltip("y:Q", title=axis_label, format=".4g")])
     if len(marks):
         grey = alt.Chart(pd.DataFrame(marks, columns=["from", "to"])).mark_rect(color="#888888", opacity=0.2) \
             .encode(x=alt.X("from:Q", title=xtitle, scale=scale), x2="to:Q")
         curve = grey + curve
-    st.altair_chart(curve.properties(height=300), width="stretch")
+    if points is not None:
+        shown = points[points["x"].between(*sorted([first, last]))]
+        curve = curve + alt.Chart(shown).mark_point(size=45, strokeWidth=1.8, filled=False).encode(
+            x=alt.X("x:Q", title=xtitle, scale=scale), y=alt.Y("y:Q", title=axis_label), color=colour,
+            tooltip=[alt.Tooltip("x:Q", title=xtitle, format=".4g"), alt.Tooltip("y:Q", title="measured", format=".4g")])
+    chart.altair_chart(curve.properties(height=300), width="stretch")
     text = f"{len(df)} points: one in each cell the line crosses, plus the boundary value where it meets a wall or an opening."
     if len(marks):
         text += f" Grey: {100 * line.outside:.0f} % of the line is outside the mesh, so there is no value."
-    st.caption(text)
+    chart.caption(text)
+    if points is not None:
+        _differences(line, y, points, (first, last, length), xtitle, axis_label, unit, name, time, key)
     st.download_button("Download the profile (CSV)", _csv(line, name, unit), key=key("csv"),
                        file_name=f"profile_{name}_t{float(time):g}.csv", mime="text/csv")
+
+
+def _measurements(along: str, xtitle: str, column: str, axis_label: str, key) -> pd.DataFrame | None:
+    """Measured points read from a file: columns x (as on the curve) and y."""
+    file = st.file_uploader("Compare with measurements: a table with a position and a value (CSV or text file)",
+                            type=["csv", "txt", "dat"], key=key("measured"))
+    if file is None:
+        return None
+    try:
+        table = read_table(file.getvalue())
+    except ValueError as exc:
+        st.warning(str(exc), icon="⚠️")
+        return None
+    names = list(table)
+    own = lambda n: key(f"{n}_{file.file_id}")    # noqa: E731  (another file: new guesses)
+    one = st.columns(2)
+    where = guess(names, along)
+    where = one[0].selectbox("Column of the positions", names, index=names.index(where), key=own("mx"))
+    value = guess(names, column, where)
+    value = one[1].selectbox(f"Column of the values ({axis_label})", names, index=names.index(value), key=own(f"my_{column}_{where}"))
+    two = st.columns(3)
+    factor = two[0].number_input("1 in the position column = … m", value=metres(where), format="%.6g", key=own(f"mf_{where}"),
+                                 help="0.001 for millimetres. If the positions are divided by a length, such as r/D, that length in metres.")
+    shift = two[1].number_input(f"Position 0 is at {xtitle.replace(' [m]', '')} = … m", value=0.0, format="%.6g", key=own(f"ms_{along}"),
+                                help="For positions counted from an axis or a wall: where that axis or wall is on the curve above.")
+    scale = two[2].number_input("Multiply the values by", value=1.0, format="%.6g", key=own("mv"),
+                                help="If the values are divided by a reference, such as U/U0, that reference.")
+    points = pd.DataFrame({"x": table[where] * factor + shift, "y": table[value] * scale, "series": "Measurements"}).dropna()
+    if table.attrs["skipped"]:
+        st.caption(f"{table.attrs['skipped']} lines of the file were not read: they are not rows of numbers like the others.")
+    return points.reset_index(drop=True)
+
+
+def _differences(line, y, points, axis, xtitle, axis_label, unit, name, time, key) -> None:
+    first, last, length = axis
+    x, measured = points["x"].to_numpy(), points["y"].to_numpy()
+    c = compare(line, y, (x - first) / (last - first) * length, measured)
+    if c is None:
+        st.warning(f"None of the {len(points)} measured points can be compared with the simulation: they are at {xtitle.replace(' [m]', '')} = "
+                   f"{x.min():.4g} to {x.max():.4g} m, and the line goes from {min(first, last):.4g} to {max(first, last):.4g} m. "
+                   "Check the length unit and where position 0 is.", icon="⚠️")
+        return
+    used, u = ~np.isnan(c.simulated), f" {unit}" if unit else ""
+    largest = np.abs(measured[used]).max()
+    text = (f"**{used.sum()} of {len(points)} measured points compared.** Typical difference (RMS): **{c.rms:.3g}{u}**"
+            + (f", {100 * c.rms / largest:.2g} % of the largest measured value" if largest > 0 else "")
+            + f". On average the simulation is {abs(c.mean):.2g}{u} {'above' if c.mean > 0 else 'below'} the measurements. Largest "
+              f"difference: {c.simulated[c.worst] - measured[c.worst]:+.3g}{u} at {xtitle.replace(' [m]', '')} = {x[c.worst]:.4g} m.")
+    st.markdown(text)
+    if not used.all():
+        st.caption(f"{(~used).sum()} points are left out: they are outside the mesh or the line, or between a boundary and the middle of the first cell, "
+                   "where the simulation has no profile.")
+    table = pd.DataFrame({xtitle: x, f"measured{' [' + unit + ']' if unit else ''}": measured, "simulation": c.simulated,
+                          "simulation - measured": c.simulated - measured})
+    st.download_button("Download the comparison (CSV)", table.to_csv(index=False, float_format="%.6g"), key=key("compare"),
+                       file_name=f"comparison_{name}_t{float(time):g}.csv", mime="text/csv")
 
 
 def _csv(line, name: str, unit: str) -> str:

@@ -488,6 +488,13 @@ nothing has to be run again:
   cell to zero in one step. The line is solid on the picture where it is inside the mesh and dotted elsewhere; the
   curve is grey there. It goes across the plane shown until you type an end point; then it stays where you put
   it, and in another plane only the point where it goes through that plane is drawn.
+- **Compare with measurements**, under the profile: load a table with a position and a value in each row (CSV or
+  text; separated by commas, semicolons, tabs or spaces; decimal comma or point). The points are drawn on the curve.
+  Choose the two columns, then say what 1 in the position column is in metres (0.001 for mm, the diameter for r/D),
+  where position 0 is, and what to multiply the values by (the reference speed for U/U0). A unit in the
+  name of the position column, such as `z [mm]`, is used by itself. The page gives the RMS, mean and largest difference, and
+  a CSV file of the comparison. Points outside the mesh, or between a boundary and the middle of the first cell, are left out
+  and counted. The app cannot check that the line is where the measurements were made.
 
 On the laminar benchmarks below, 80 % of the way along, profiles drawn this way are within 0.1 % (channel) and
 0.2 % (pipe) of the maximum speed of the exact parabola.

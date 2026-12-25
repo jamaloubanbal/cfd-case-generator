@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from app.postprocess.line import profile
+from app.postprocess.measurements import compare, guess, metres, read_table
 from tests_extended.test_cut import ROOT, _duct, _u_bend
 from tests.fixtures import SIMPLE_FOAM_ANALYSIS
 
@@ -162,3 +163,64 @@ def test_the_csv_file_holds_the_whole_vector():
     table = pd.read_csv(io.StringIO(_csv(p, "U", "m/s")))
     assert list(table) == ["distance [m]", "x [m]", "y [m]", "z [m]", "Ux [m/s]", "Uy [m/s]", "Uz [m/s]", "|U| [m/s]"]
     assert table["|U| [m/s]"].to_numpy() == pytest.approx(5 * table["y [m]"].to_numpy()) and len(table) == 6
+
+
+@pytest.mark.parametrize("text, names, rows, skipped", [
+    ("z [mm];Speed\n0,5;1,25\n1,0;2,5\n", ["z [mm]", "Speed"], [[.5, 1.25], [1, 2.5]], 0),
+    ("# made by hand\n# y U\n0 1\n1 2.5e-1\n", ["y", "U"], [[0, 1], [1, .25]], 0),
+    ("0,5 1,25\n0,7 1,5\n", ["column 1", "column 2"], [[.5, 1.25], [.7, 1.5]], 0),
+    ("1, 2\n3, 4\n", ["column 1", "column 2"], [[1, 2], [3, 4]], 0),
+    ("\ufeffy (cm),\"U\",\n1.5,2,\nmean,3,\n", ["y (cm)", "U"], [[1.5, 2]], 1),
+    ("y\tU\n1\t2\n", ["y", "U"], [[1, 2]], 0)])
+def test_measurement_files(text, names, rows, skipped):
+    table = read_table(text.encode())
+    assert list(table) == names and table.values.tolist() == rows and table.attrs["skipped"] == skipped
+
+
+@pytest.mark.parametrize("data", [b"", b"only words here\nand here", b"1\n2\n3", b"PK\x03\x04\x00\x00"])
+def test_a_file_without_a_table_is_refused_with_a_reason(data):
+    with pytest.raises(ValueError, match="table|columns|text file"):
+        read_table(data)
+
+
+def test_column_guesses():
+    names = ["distance [m]", "y [mm]", "z (cm)", "Ux [m/s]", "|U| [m/s]"]
+    assert (guess(names, "z"), guess(names, "|U|"), guess(names, "Ux", "y [mm]")) == ("z (cm)", "|U| [m/s]", "Ux [m/s]")
+    assert guess(["a", "b"], "z") == "a" and guess(["a", "b"], "U", "a") == "b"
+    assert [metres(n) for n in names[:4]] == [1, .001, .01, 1]
+
+
+def test_the_difference_to_measurements():
+    case = _with(_duct(_u_bend, (60, 4, 10)), lambda x, y, z: 2 * z)
+    line = profile(case, "T", "1", (.02, .4, -5), (.02, .4, 5))                  # through both legs: z = -4..-3 and 3..4
+    z = np.array([-4.5, -3.99, -3.5, 0., 3.2, 3.6, 3.99])
+    c = compare(line, line.values, z + 5, 2 * z + np.array([0, 0, .1, 0, .1, -.4, 0]))
+    assert np.isnan(c.simulated).tolist() == [True, True, False, True, False, False, True]      # outside, or in the first half cell
+    assert c.simulated[[2, 4, 5]] == pytest.approx(2 * z[[2, 4, 5]], abs=.01)
+    assert c.rms == pytest.approx(np.sqrt((.01 + .01 + .16) / 3), abs=.01) and c.mean == pytest.approx(.2 / 3, abs=.01) and c.worst == 5
+    assert compare(line, line.values, np.array([5.]), np.array([1.])) is None
+
+
+def test_measurements_on_the_page(monkeypatch):
+    """A file in millimetres from the wall, with values divided by a reference speed."""
+    from streamlit.testing.v1 import AppTest
+    y = np.linspace(.1, .9, 9)
+    file = types.SimpleNamespace(file_id="a", getvalue=lambda: ("d [mm];U/U0\n" + "".join(f"{1000 * v:g};{4 * v * (1 - v):g}\n" for v in y)).encode())
+    monkeypatch.setattr("streamlit.file_uploader", lambda *a, **k: file)
+
+    def page():
+        import numpy as np
+        from app.postprocess.line import profile
+        from app.ui.explore import _profile
+        from tests_extended.test_line import _box, _with
+        case = _with(_box((3, 40, 3)), lambda x, y, z: np.column_stack([10 * 4 * y * (1 - y), 0 * y, 0 * y]))
+        ends = (2.1, 0., .4), (2.1, 1., .4)
+        _profile(profile(case, "U", "1", *ends), "U", None, "1", "Speed |U| [m/s]", "m/s", ends, lambda n: n)
+
+    at = AppTest.from_function(page, default_timeout=60).run()
+    assert not at.exception and at.number_input[0].value == .001 and at.selectbox[0].value == "d [mm]"
+    at.number_input[2].set_value(10.).run()                                      # U0
+    assert not at.exception and "9 of 9 measured points compared" in at.markdown[0].value and not at.warning
+    assert float(at.markdown[0].value.split("RMS): **")[1].split()[0]) < .02
+    at.number_input[0].set_value(1.).run()                                       # metres: far outside the line
+    assert any("None of the 9 measured points" in w.value and "length unit" in w.value for w in at.warning)

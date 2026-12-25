@@ -23,6 +23,7 @@ class Profile:
     distance: np.ndarray                   # from the start of the line [m]
     points: np.ndarray                     # (n, 3) [m]
     values: np.ndarray                     # (n,) or (n, 3); a row of NaN where the line leaves the mesh
+    in_cell: np.ndarray                    # True for the points in a cell, False for boundary values and NaN rows
     outside: float                         # part of the line that lies outside the mesh, 0..1
     inside: list[tuple[float, float]]      # the parts in the mesh: distances from the start [m]
 
@@ -110,7 +111,7 @@ def profile(case: FoamCase, name: str, time: str, start, end, values: np.ndarray
         return None
 
     centres = case.centroids
-    rows: list[tuple[float, np.ndarray]] = []
+    rows: list[tuple[float, np.ndarray, bool]] = []         # distance, value, in a cell
 
     def boundary_point(c: int, s: float) -> None:
         """Add the boundary value if the line leaves the mesh here, through a face of cell *c*."""
@@ -120,7 +121,7 @@ def profile(case: FoamCase, name: str, time: str, start, end, values: np.ndarray
                     <= 1e-6 * length * np.linalg.norm(case.face_geometry[1][f]):
                 w = on_boundary(f)
                 if w is not None:
-                    rows.append((s, w))
+                    rows.append((s, w, False))
                     return
 
     hits = _boundary_hits(case, a, d)
@@ -133,7 +134,7 @@ def profile(case: FoamCase, name: str, time: str, start, end, values: np.ndarray
         left = last is not None and gap > 1e-6 and bool(np.any((hits > last[2] - near_end) & (hits < lo + near_end)))
         if left:
             boundary_point(int(last[0]), last[2])
-            rows.append(((lo + last[2]) / 2, np.full(np.shape(v)[1:], np.nan)))
+            rows.append(((lo + last[2]) / 2, np.full(np.shape(v)[1:], np.nan), False))
         if left or last is None:
             outside += gap
             inside.append((lo * length, hi * length))
@@ -157,9 +158,10 @@ def profile(case: FoamCase, name: str, time: str, start, end, values: np.ndarray
             gradient = np.linalg.lstsq(np.array(dx) * weight[:, None], (dv.T * weight).T, rcond=1e-6)[0]
             step = (a + s * d - centres[c]) @ gradient
             value = v[c] + np.clip(step, np.minimum(dv.min(0), 0), np.maximum(dv.max(0), 0))
-        rows.append((s, value))
+        rows.append((s, value, True))
         last = parts[i]
     boundary_point(int(last[0]), last[2])
     outside += 1 - last[2]
     s = np.array([r[0] for r in rows])
-    return Profile(s * length, a + s[:, None] * d, np.array([r[1] for r in rows]), float(max(0.0, outside)), inside)
+    return Profile(s * length, a + s[:, None] * d, np.array([r[1] for r in rows]), np.array([r[2] for r in rows]),
+                   float(max(0.0, outside)), inside)
