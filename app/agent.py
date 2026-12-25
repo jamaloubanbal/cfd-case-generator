@@ -23,6 +23,7 @@ shortens the run (changed ``endTime``).  Every attempt is recorded with a diff i
 from __future__ import annotations
 
 import difflib
+import math
 import os
 import re
 import shutil
@@ -88,6 +89,96 @@ def run(case_dir: Path, timeout: int | None = None, on_process=None) -> int:
     """Clean and run the case; *on_process* receives the Popen (e.g. to stop it from the UI)."""
     clean(case_dir)
     proc = subprocess.Popen(["./Allrun"], cwd=case_dir, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+    if on_process:
+        on_process(proc)
+    try:
+        return proc.wait(timeout=timeout or RUN_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        _write_now_and_stop(case_dir, proc)
+        return TIMED_OUT
+
+
+# ── Continuing a run ─────────────────────────────────────────────────────────
+
+def _solver(case_dir: Path) -> str:
+    return re.search(r"^application\s+(\w+);", (case_dir / "system" / "controlDict").read_text(), re.M).group(1)
+
+
+def _saved(case_dir: Path) -> tuple[list[str], list[str]]:
+    """(complete, incomplete) saved times.  A stop can interrupt the solver while it writes; in
+    parallel each core writes its own part, and only those parts can be continued."""
+    from app.postprocess.foam import FoamCase
+    parts = sorted(case_dir.glob("processor[0-9]*")) or [case_dir]
+    times = [{t for t in FoamCase(p).times() if float(t) > 0} for p in parts]
+    needed = {f.name for f in (parts[0] / "0").iterdir() if f.is_file()} | {"phi", "uniform/time"}
+    turbulence = case_dir / "constant" / "turbulenceProperties"
+    if turbulence.exists() and re.search(r"^\s*simulationType\s+laminar;", turbulence.read_text(), re.M):
+        needed -= {"nut", "alphat", "k", "epsilon", "omega", "nuTilda"}        # in 0/, but never saved
+
+    def ended(path: Path) -> bool:                      # OpenFOAM closes each file with a comment line
+        if not path.exists():
+            return False
+        with open(path, "rb") as f:
+            f.seek(max(0, path.stat().st_size - 200))
+            return f.read().rstrip().endswith(b"//")
+
+    def whole(t: str) -> bool:
+        return all(ended(p / t / name) for p in parts for name in needed)
+    everything = sorted(set.union(*times), key=float)
+    complete = [t for t in everything if whole(t)]
+    return complete, [t for t in everything if t not in complete]
+
+
+def continue_from(case_dir: Path) -> str | None:
+    """The saved time a finished or stopped run can continue from; None if it converged
+    (it would stop again at once) or saved nothing complete."""
+    case_dir = Path(case_dir)
+    log = case_dir / f"log.{_solver(case_dir)}"
+    if not log.exists() or "solution converged in" in log.read_text(errors="replace"):
+        return None
+    complete, _ = _saved(case_dir)
+    return complete[-1] if complete else None
+
+
+def continue_run(case_dir: Path, more: float, timeout: int | None = None, on_process=None) -> int:
+    """Continue the solver from its last saved result for *more* iterations (steady) or seconds
+    (transient), with the same settings and cores.  Earlier results and the earlier log are kept."""
+    case_dir = Path(case_dir)
+    start, app = continue_from(case_dir), _solver(case_dir)
+    if start is None or not more > 0:
+        raise ValueError("this run cannot be continued")
+    parts = sorted(case_dir.glob("processor[0-9]*"))
+    for t in _saved(case_dir)[1]:                       # half-written: OpenFOAM would start from them
+        for d in [case_dir, *parts]:
+            shutil.rmtree(d / t, ignore_errors=True)
+    control = case_dir / "system" / "controlDict"
+    text = control.read_text()
+    transient = app in ("pimpleFoam", "interFoam")
+    # Both write controls count from the restart, so the last step is always saved.  A transient run
+    # shortens its steps to hit the times it saves: at least ten steps between two of them.
+    if transient:
+        step = re.search(r"^deltaT\s+([^;]+);", (((parts or [case_dir])[0]) / start / "uniform" / "time").read_text(), re.M)
+        saves = min(50, int(more / (10 * float(step.group(1))))) if step else 50
+        every, how = more / max(1, saves), "adjustableRunTime"
+    else:
+        every, how = more / math.ceil(more / 100), "runTime"
+    # OpenFOAM lengthens the names of the times when two would look alike, but forgets it at a restart
+    digits = len(re.sub(r"[eE].*|\D", "", start).lstrip("0"))
+    precision = re.search(r"^timePrecision\s+(\d+);", text, re.M)
+    if precision and digits > int(precision.group(1)):
+        text = text.replace(precision.group(0), f"timePrecision   {digits};")
+    for key, value in {"startFrom": "latestTime", "endTime": f"{float(start) + more:.10g}",
+                       "writeControl": how, "writeInterval": f"{every:.10g}"}.items():
+        text = re.sub(rf"^({key}\s+)[^;]+;", rf"\g<1>{value};", text, flags=re.M)
+    control.write_text(text)
+    log = case_dir / f"log.{app}"
+    log.rename(case_dir / f"log.{app}.until_{start}")
+    command = f"{app} > log.{app} 2>&1"
+    if parts:
+        command = (f"mpirun -np {len(parts)} {app} -parallel > log.{app} 2>&1"
+                   " && reconstructPar -newTimes > log.reconstructPar 2>&1")
+    proc = subprocess.Popen(["sh", "-c", command], cwd=case_dir, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, start_new_session=True)
     if on_process:
         on_process(proc)

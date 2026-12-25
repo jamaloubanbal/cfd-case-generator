@@ -94,6 +94,9 @@ class RunJob:
         self.flow_mesh = None            # (polygons, owning cell per polygon) of the 2-D mesh or of the cut
         self.flow_cut = None             # 3-D: the plane shown (app.postprocess.cut.Cut)
         self.flow_note: str | None = None  # 3-D: which plane is shown, or why there is no flow view
+        self._seen: set[str] = set()     # the times already among the frames
+        self._more: float | None = None  # continued run: how much longer (iterations or seconds)
+        self.continued_from: str | None = None
         self._frames_done = threading.Event()
         self._idle_end: frozenset[str] | None = None   # idle velocity components at the end, without snapshots
         if code == "openfoam":
@@ -103,7 +106,44 @@ class RunJob:
             self.application, self.transient, self.end = "code_saturne", *_saturne_controls(self.case_dir)
             self._tail = None
         self._thread = threading.Thread(target=self._work, daemon=True)
+        self._resumable: tuple[str | None] | None = None
         self.id: str | None = None       # set by register(): the run's key in the URL (?run=…)
+
+    # ── continuing a finished or stopped run ──
+    def can_continue_from(self) -> str | None:
+        """The saved time this run can continue from, or None."""
+        from app.agent import continue_from
+        if self.code != "openfoam" or self.running or self.status not in ("success", "stopped", "timeout"):
+            return None
+        if self._resumable is None:                 # reads every saved file: once is enough
+            try:
+                self._resumable = (continue_from(self.case_dir),)
+            except (OSError, AttributeError):       # the case was deleted meanwhile
+                self._resumable = (None,)
+        return self._resumable[0]
+
+    def continued(self, more: float) -> "RunJob":
+        """A job that continues this run in the same folder, under the same id, for *more* iterations
+        (steady) or seconds (transient).  It keeps the residuals and flow pictures drawn so far."""
+        start = self.can_continue_from()
+        if start is None:
+            raise ValueError("this run cannot be continued")
+        job, t = RunJob(self.case_dir, self.work_dir, self.code, llm=self.llm), float(start)
+        job._more, job.continued_from, job.end, job.id = more, start, t + more, self.id
+        job.messages = [*self.messages, f"▶ continued from {start} to {t + more:.6g}"]
+        job.segments = [Segment(list(s.steps), s.fix) for s in self.segments]
+        if job.segments:                            # steps after the last saved result are computed again
+            last = job.segments[-1]
+            last.steps, last.fix = [s for s in last.steps if s["time"] <= t], f"continued from {start}"
+        job.frames = [f for f in self.frames if f.time <= t]
+        job._seen = {name for name in self._seen if float(name) <= t}
+        job.flow_mesh, job.flow_cut, job.flow_note = self.flow_mesh, self.flow_cut, self.flow_note
+        job._tail = LogTail(self.case_dir / "log.none")      # the log on disk is still the one of the earlier part
+        self._resumable = (None,)                   # another browser tab must not continue it a second time
+        if job.id:
+            with _RUNS_LOCK:
+                _RUNS[job.id] = job
+        return job
 
     # ── control ──
     def start(self) -> "RunJob":
@@ -137,6 +177,9 @@ class RunJob:
     def _run_openfoam(self) -> None:
         from app.agent import repair
 
+        if self._more is not None:
+            return self._continue_openfoam()
+
         def on_attempt(d, att) -> None:            # the run's logs still exist here
             with self._lock:
                 self._tail.poll(final=True)
@@ -162,6 +205,30 @@ class RunJob:
             watcher.join(timeout=30)
         self.status = ("stopped" if self._stop else "success" if self.result.success
                        else "timeout" if self.result.timed_out else "failed")
+
+    def _continue_openfoam(self) -> None:
+        """No repair here: the case has run before, and a repair would start it again from zero."""
+        from app.agent import TIMED_OUT, continue_run, diagnose
+
+        def on_process(proc) -> None:               # the earlier log has been set aside by now
+            with self._lock:
+                self._tail = LogTail(self.case_dir / f"log.{self.application}")
+            self._set_proc(proc)
+        watcher = threading.Thread(target=self._watch_frames, daemon=True)
+        watcher.start()
+        try:
+            code = continue_run(self.case_dir, self._more, on_process=on_process)
+        finally:
+            self._frames_done.set()
+            watcher.join(timeout=30)
+        with self._lock:
+            self._tail.poll(final=True)
+            self.segments.append(Segment(self._tail.steps))
+        found = diagnose(self.case_dir, code)
+        self.status = ("stopped" if self._stop else "timeout" if code == TIMED_OUT
+                       else "success" if found.ok else "failed")
+        self.messages.append({"success": "✔ the continued run finished", "stopped": "■ stopped by the user",
+                              "timeout": "⏱ time limit reached"}.get(self.status, f"✖ {found.application}: {found.message[:160]}"))
 
     def _run_saturne(self) -> None:
         from app import saturne
@@ -215,7 +282,6 @@ class RunJob:
 
     # ── flow snapshots (OpenFOAM) ──
     def _watch_frames(self) -> None:
-        self._seen: set[str] = set()
         while not self._frames_done.wait(1.0):
             self._capture_frames()
         self._capture_frames()                      # the last time written

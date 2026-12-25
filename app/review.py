@@ -163,8 +163,11 @@ def idle_components(U) -> set[str]:
 def _check_convergence(r: Review, log: str, transient: bool, parsed: dict,
                        idle: set[str] = frozenset()) -> None:
     finished = bool(re.search(r"^End\s*$", log, re.M))
-    final = {f: v[-1] for f, v in parsed["residuals"].items() if v and f not in idle}
+    # pcorr only corrects the fluxes of moving or two-phase cases, at the start or the restart of a run
+    final = {f: v[-1] for f, v in parsed["residuals"].items() if v and f not in idle and not f.startswith("pcorr")}
     n_steps = len(parsed["times"]) or parsed["n_iters"]
+    if parsed["times"] and not transient:              # a continued run: its log starts later
+        n_steps = max(n_steps, int(parsed["times"][-1]))
     r.facts.update(iterations=n_steps,
                    final_residuals={f: float(f"{v:.3g}") for f, v in final.items()})
     if not finished:

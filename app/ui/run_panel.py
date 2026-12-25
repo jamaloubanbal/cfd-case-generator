@@ -81,7 +81,7 @@ def render_run_tab(working: dict | None) -> None:
     err = st.session_state.pop("run_start_error", None)
     if err:
         st.error(f"**The case could not be written:** {err}")
-    render_job(JOB)
+    render_job(JOB, _continue_box)
 
 
 def _saturne_exe():
@@ -141,6 +141,29 @@ def _controls(working: dict, code: str, running: bool) -> None:
     if st.button("▶ Run case", type="primary", key="btn_run_case", disabled=running or bool(unsupported) or not enough_cores,
                  help="A run is in progress." if running else None):
         _start(working, code, quick, backend if use_llm else None)
+        st.rerun()
+
+
+def _continue_box(job: RunJob) -> None:
+    """Run a finished or stopped case further, from its last saved result."""
+    start = job.can_continue_from() if openfoam_available() else None
+    if start is None:
+        return
+    t = float(start)
+    left = (job.end or 0) - t                                  # stopped early: what was still to do
+    c1, c2 = st.columns([1, 3], vertical_alignment="bottom")
+    if job.transient:
+        more = c1.number_input("More simulated time [s]", min_value=0.0, value=float(f"{left if left > 0.05 * t else t:.3g}"),
+                               format="%g", key=f"more_time_{start}")
+    else:
+        more = c1.number_input("More iterations", 100, 100_000, max(100, 100 * round(left / 100)) if left > 0 else 1000,
+                               step=100, key=f"more_iterations_{start}")
+    where = f"{t + more:.4g} s" if job.transient else f"iteration {t + more:.0f}"
+    if c2.button("⏩ Continue the run", key="btn_continue_run", disabled=not more > 0,
+                 help=f"Goes on from the last saved result ({start}{' s' if job.transient else ''}) to {where}, with the settings "
+                      "and cores of this run. Changes made in the Setup tab are not used: for those, press Run case."):
+        st.session_state.pop("run_review", None)
+        st.session_state[JOB] = job.continued(more).start()
         st.rerun()
 
 
@@ -214,15 +237,19 @@ def _openfoam_results(job: RunJob) -> None:
     elif job.status == "timeout":
         st.warning(_TIMEOUT_TEXT.format(RUN_TIMEOUT // 60) + " The results below are partial.", icon="⏱️")
     else:
-        st.error(f"Not repaired after {n} attempt(s). See the agent report below.", icon="🚨")
+        st.error("The continued run failed: see the **Run** tab." if job.continued_from else
+                 f"Not repaired after {n} attempt(s). See the agent report below.", icon="🚨")
 
     report = case_dir / "agent_report.md"
     if n and report.exists():
         with st.expander("Agent report (diagnoses and diffs)", expanded=job.status != "success"):
             st.markdown(report.read_text())
-    if job.status in ("success", "stopped", "timeout"):
+    if job.status in ("success", "stopped", "timeout") or job.continued_from:
         with st.spinner("Reading the results (a few seconds on large meshes)…"):
             _show_review(case_dir, job.quick or job.status != "success")
+            if job.can_continue_from() and any(c.name in ("Convergence", "Steady flow") and c.status == "warn"
+                                               for c in getattr(st.session_state.get("run_review"), "checks", [])):
+                st.caption("To run it longer, use **⏩ Continue the run** in the **② Run** tab.")
             render_fields(case_dir)
     st.download_button("Download the case as run (zip)", data=zip_directory(case_dir),
                        file_name=f"{case_dir.name}_run.zip", mime="application/zip", key="btn_download_run")

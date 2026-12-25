@@ -461,6 +461,10 @@ background and the live monitor refreshes every 1.5 s:
 - the maximum Courant number (transient runs) and the continuity error per step; for
   code_saturne, the inflow/outflow mass imbalance;
 - the agent's messages, and a *Stop* button that ends the solver and its child processes.
+- when a run ends at its last iteration, is stopped or reaches the time limit, *Continue the run* goes on from the
+  last complete result for as many iterations (or seconds) as you choose, with the settings and cores of that run. The
+  residuals and the flow pictures follow on, and the earlier log is kept as `log.<solver>.until_<time>`. A
+  steady run that has met its residual targets has nothing to continue.
 - beside the residuals, the **flow** (OpenFOAM cases; a 3-D mesh is shown on a plane cut through its
   inlets and outlets, named under the picture): the latest result drawn cell by
   cell each time the solver writes one, as speed, cross-flow velocity (vortex shedding),

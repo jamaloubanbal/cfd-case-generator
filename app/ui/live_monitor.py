@@ -14,8 +14,8 @@ _STATE = {"waiting": ("⏳", "Starting"), "converged": ("🟢", "Converged"), "c
 _MAX_POINTS = 1500                       # per field: keeps long transient charts light
 
 _TIMEOUT_TEXT = ("Time limit reached: the run was stopped before the end (the limit is set by "
-                 "CFD_RUN_TIMEOUT, {} min here). To finish it, use a coarser mesh in **Adjust "
-                 "Parameters**, or download the case and run it on your own machine.")
+                 "CFD_RUN_TIMEOUT, {} min here). To finish it, continue the run in the **Run** tab, use a "
+                 "coarser mesh in **Adjust Parameters**, or download the case and run it on your own machine.")
 
 
 def _fmt_duration(s: float) -> str:
@@ -39,9 +39,10 @@ def _frame(segments: list[Segment], transient: bool) -> tuple[pd.DataFrame, list
                              "Co": s.get("co")})
         offset += len(seg.steps)
         if seg.fix and k < len(segments) - 1:
-            markers.append({"x": offset + 0.5, "label": f"restart {k + 1}: {seg.fix[:60]}"})
+            label = seg.fix if seg.fix.startswith("continued") else f"restart {k + 1}: {seg.fix[:60]}"
+            markers.append({"x": offset + 0.5, "label": label})
     title = "Simulated time [s]" if use_time else ("Time step" if transient else "Iteration")
-    if len(segments) > 1:
+    if any(s.fix and not s.fix.startswith("continued") for s in segments[:-1]):
         title += " (all attempts)"
     return pd.DataFrame(rows), markers, title
 
@@ -64,7 +65,7 @@ def residual_chart(segments: list[Segment], transient: bool, height: int = 340):
     if markers:
         m = pd.DataFrame(markers)
         layers.append(alt.Chart(m).mark_rule(color="#d62728", strokeWidth=2)
-                      .encode(x="x:Q", tooltip=[alt.Tooltip("label:N", title="repair agent")]))
+                      .encode(x="x:Q", tooltip=[alt.Tooltip("label:N", title="restart")]))
         layers.append(alt.Chart(m).mark_text(align="left", dx=4, dy=-6, color="#d62728", fontSize=11)
                       .encode(x="x:Q", y=alt.value(12), text="label:N"))
     return alt.layer(*layers).properties(height=height).interactive(bind_y=False)
@@ -178,8 +179,8 @@ def _flow(job, live: bool):
     return lambda: render_flow(job, live)
 
 
-def render_job(job_key: str = "run_job") -> None:
-    """The run in *job_key*: live while it runs, then its final state."""
+def render_job(job_key: str = "run_job", under_banner=None) -> None:
+    """The run in *job_key*: live while it runs, then its final state, with *under_banner(job)* below its first line."""
     job = st.session_state.get(job_key)
     if job is None:
         return
@@ -194,6 +195,10 @@ def render_job(job_key: str = "run_job") -> None:
               "stopped": (st.warning, "⏹️", "Run stopped."),
               "timeout": (st.warning, "⏱️", _TIMEOUT_TEXT.format(RUN_TIMEOUT // 60) + " The partial results are in the **Results** tab."),
               "error": (st.error, "🚨", f"The run could not start: {snap.error}")}[snap.status]
+    if snap.status == "failed" and job.continued_from:
+        banner = (st.error, "🚨", "The continued run failed: see the messages below. *Run case* starts again from the beginning.")
     banner[0](banner[2], icon=banner[1])
+    if under_banner:
+        under_banner(job)
     render_convergence(snap, flow=_flow(job, live=False))
     _messages(snap)
