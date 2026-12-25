@@ -154,6 +154,7 @@ class TestMachCheck:
     def test_rho_high_mach_ok(self):
         c = _check_mach(150.0, "rhoSimpleFoam")   # Ma ≈ 0.437
         assert c["level"] == "ok"
+        assert "incompressible" not in c["detail"] and "0.437" in c["detail"]
 
     def test_pimple_high_mach_error(self):
         c = _check_mach(200.0, "pimpleFoam")

@@ -221,6 +221,13 @@ def _check_mach(inlet_speed: float, solver: str) -> dict:
             "here. simpleFoam converges faster at low Mach numbers.",
         )
 
+    if solver == "rhoSimpleFoam":
+        return _r(
+            "ok",
+            f"Compressible flow ({ma_str})",
+            f"Ma = {Ma:.3f}: the density changes with the pressure, and rhoSimpleFoam computes it.",
+        )
+
     return _r(
         "ok",
         f"Mach number OK ({ma_str})",
