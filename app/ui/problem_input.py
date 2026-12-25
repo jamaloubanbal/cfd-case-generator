@@ -9,6 +9,7 @@ import streamlit as st
 from app.llm import analyze_cfd_problem
 from app.sanitize import AnalysisError, sanitize_analysis
 from app.stl_parser import stl_bounding_box
+from app.ui.mesh_upload import render_size_warning
 
 _STL_KEYS = ("stl_bytes", "stl_name", "stl_bbox", "stl_filename")
 
@@ -76,6 +77,8 @@ def render_problem_input() -> None:
         height=150,
         key="user_description",
     )
+
+    render_size_warning(description)
 
     # Never disabled: the description and the API key only reach the app when their box loses the
     # focus, so a first click on a disabled button would be lost.

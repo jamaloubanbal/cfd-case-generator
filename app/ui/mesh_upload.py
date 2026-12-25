@@ -6,7 +6,7 @@ import shutil
 
 import streamlit as st
 
-from app.mesh_import import ROLES, check_roles, import_unv
+from app.mesh_import import ROLES, check_roles, import_unv, wrong_pipe_size
 
 _KEYS = ("imported_mesh", "mesh_filename", "mesh_roles", "mesh_role_notes", "unv_bytes")
 
@@ -50,6 +50,14 @@ def render_mesh_upload() -> None:
             for k in _KEYS:
                 st.session_state.pop(k, None)
             st.rerun()
+
+
+def render_size_warning(description: str) -> None:
+    """Under the description, before the analysis: does the text belong to this mesh?"""
+    mesh = st.session_state.get("imported_mesh")
+    problem = wrong_pipe_size({p.name: p.diameter for p in mesh.patches}, description) if mesh is not None else None
+    if problem:
+        st.warning(f"**The text and the mesh do not match:** {problem}", icon="⚠️")
 
 
 def render_role_editor(analysis: dict) -> None:

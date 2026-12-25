@@ -214,7 +214,8 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
 **In the app:**
 - **Web app:** open *🧩 Import a SALOME mesh*, upload the `.unv`, describe the flow and click
   *Analyse*. A table shows the role chosen for each group; change any wrong role before
-  generating.
+  generating. If the text gives a pipe diameter and no round opening of the mesh has it (within 10 %), a warning
+  appears under the text, before the analysis, and again in the result review. Other shapes and sizes are not compared.
 - **Command line:**
   ```bash
   cfdgen describe "Air at 5 m/s through this duct" --mesh duct.unv -o duct/ --backend gemini --run

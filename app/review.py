@@ -134,6 +134,7 @@ def review(case_dir: str | Path) -> Review:
         conv.message += (" Likely cause: the wake of the bluff body sheds vortices, so the flow has "
                          "no steady solution; use a transient solver (pimpleFoam).")
     inlet_speed = _check_request(r, case, analysis, description, case_dir)
+    _check_size(r, case, analysis, description)
     _check_mass(r, case, t)
     _check_yplus(r, case, t, analysis, case_dir)
     u_ref = inlet_speed or _buoyant_velocity(case, t, analysis) or analysis.get("characteristic_velocity")
@@ -200,6 +201,19 @@ def _check_convergence(r: Review, log: str, transient: bool, parsed: dict,
 
 def _inlet_patches(case) -> list[str]:
     return [p for p, b in case.boundary.items() if b["type"] == "patch" and is_inlet_name(p)]
+
+
+def _check_size(r: Review, case, analysis: dict, description: str) -> None:
+    """Imported mesh: is it the pipe of the description?"""
+    from app.mesh_import import round_diameter, wrong_pipe_size
+    from app.sanitize import stated_pipe_diameter
+    if analysis.get("geometry_type") != "imported_mesh" or not stated_pipe_diameter(description):
+        return
+    found = {p: round_diameter(case, p) for p, b in case.boundary.items() if b["nFaces"]}
+    if problem := wrong_pipe_size(found, description):
+        r.add("Mesh size", "warn", problem[0].upper() + problem[1:])
+    elif any(found.values()):
+        r.add("Mesh size", "pass", "The mesh has the pipe diameter of the description.")
 
 
 def _check_request(r: Review, case, analysis: dict, description: str, case_dir: Path) -> float | None:

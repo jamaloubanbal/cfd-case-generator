@@ -45,7 +45,7 @@ _ICONS = {"ok": "✔", "info": "ℹ", "warning": "⚠", "error": "✖"}
 
 def _with_mesh(analysis: dict, args, description: str | None) -> dict:
     """Import the SALOME mesh, map its groups to boundary roles and attach it to the analysis."""
-    from app.mesh_import import ROLES, apply_roles, attach, check_roles, import_unv, map_roles
+    from app.mesh_import import ROLES, apply_roles, attach, check_roles, import_unv, map_roles, wrong_pipe_size
     mesh = getattr(args, "imported", None) or import_unv(args.mesh, Path(args.mesh).stem)
     backend = getattr(args, "backend", None) if args.cmd == "describe" else None
     roles, notes = map_roles(mesh.patches, description or "", backend=backend,
@@ -61,6 +61,8 @@ def _with_mesh(analysis: dict, args, description: str | None) -> dict:
         print(f"  {p.name:20s} {roles[p.name]:10s} {p.n_faces:>7,} faces")
     for n in mesh.notes + notes:
         print(f"  note: {n}")
+    if size := wrong_pipe_size({p.name: p.diameter for p in mesh.patches}, description):
+        print(f"  {_ICONS['warning']} The text and the mesh do not match: {size}")
     problems = check_roles(roles, analysis["solver"], mesh)
     if problems:
         raise ValueError("boundary roles: " + "; ".join(problems) + " — fix them with --role GROUP=ROLE")

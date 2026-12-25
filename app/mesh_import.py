@@ -69,6 +69,7 @@ class Patch:
     normal: tuple[float, float, float]     # mean outward unit normal
     role: str | None = None
     planar: bool = True                    # every face has the same normal
+    diameter: float | None = None          # of a flat round group [m]
 
 
 @dataclass
@@ -90,6 +91,39 @@ def max_non_orthogonality(case: FoamCase) -> float:
     s = case.face_areas[:nb.size]
     cos = np.einsum("ij,ij->i", d, s) / (np.linalg.norm(d, axis=1) * np.linalg.norm(s, axis=1))
     return float(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0))).max())
+
+
+def round_diameter(case: FoamCase, patch: str) -> float | None:
+    """Diameter of a patch that is a flat disc (its corners are on the circle); None for any other shape."""
+    faces = case.patch_faces(patch)
+    sf = case.face_areas[faces]
+    area = np.linalg.norm(sf, axis=1)
+    total = area.sum()
+    if not total > 0 or np.linalg.norm(sf.sum(axis=0)) < 0.999 * total:
+        return None
+    centre = area @ case.face_centres[faces] / total
+    corners = case.points[np.unique(np.concatenate(case.faces[faces]))]
+    radius = float(np.linalg.norm(corners - centre, axis=1).max())
+    return 2 * radius if 0.85 < total / (np.pi * radius ** 2) < 1.02 else None       # (a square: 0.64)
+
+
+def _size(metres: float) -> str:
+    return f"{metres * 1000:.3g} mm" if metres < 0.01 else f"{metres * 100:.3g} cm" if metres < 1 else f"{metres:.3g} m"
+
+
+def wrong_pipe_size(diameters: dict[str, float | None], description: str | None) -> str | None:
+    """A sentence when no round group of the mesh ({name: diameter}) has the pipe diameter of the description: the
+    text or the mesh is then probably that of another case, or the mesh is in another unit."""
+    from app.sanitize import stated_pipe_diameter
+    want, found = stated_pipe_diameter(description), {n: d for n, d in diameters.items() if d}
+    if not want or not found or any(abs(d / want - 1) < 0.1 for d in found.values()):
+        return None
+    sizes = ", ".join(f"'{n}' is {_size(d)} wide" for n, d in list(found.items())[:4])
+    ratio = next(iter(found.values())) / want
+    unit = next((u for r, u in ((1000, "millimetres"), (100, "centimetres"), (39.37, "inches")) if abs(ratio / r - 1) < 0.02), None)
+    return (f"the description gives a pipe diameter of {_size(want)}, but in the mesh {sizes}. "
+            + (f"The mesh seems to be drawn in {unit}: it must be in metres." if unit else
+               "Check that the text and the mesh belong to the same case."))
 
 
 def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
@@ -122,7 +156,7 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         normal = tuple(float(c) for c in (total / mag if mag > 1e-12 * max(area, 1e-30) else (0.0, 0.0, 0.0)))
         n = sf / np.linalg.norm(sf, axis=1, keepdims=True)
         planar = bool(len(n)) and bool((((n - n[0]) ** 2).sum(axis=1) < 1e-16).all())   # as symmetryPlane checks it
-        patches.append(Patch(pname, b["nFaces"], area, normal, planar=planar))
+        patches.append(Patch(pname, b["nFaces"], area, normal, planar=planar, diameter=round_diameter(case, pname)))
     notes = []
     if "defaultFaces" in case.boundary:
         notes.append("Some boundary faces belong to no SALOME group; they were put in 'defaultFaces'. "

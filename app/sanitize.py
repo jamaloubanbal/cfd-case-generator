@@ -994,6 +994,16 @@ def stated_diameter(description: str | None) -> float | None:
     return found[0]
 
 
+_NOT_THE_BORE = re.compile(r"\b(?:orifice|hole|cylinder|sphere|ball|particle|nozzle|throat|venturi|jet|bundle|bank|shell|rod|wire|probe|valve|"
+                           r"annul\w+|coaxial|concentric|outer|external|outside|nominal|roughness)s?\b", re.I)
+
+
+def stated_pipe_diameter(description: str | None) -> float | None:
+    """The inner diameter [m] of the one pipe in the description; None when the size could be that of something else."""
+    text = description or ""
+    return stated_diameter(text) if _ROUND_DUCT.search(text) and not _NOT_THE_BORE.search(text) else None
+
+
 _STEP_HEIGHT = (                                        # "step 2 cm high", "step height H = 2 cm", "2 cm high step"
     re.compile(r"(?<!time )\bstep,? (?:(?:is|of|that|which|with|a|height) ){0,4}" + _SIZE + r"[ -](?:high|tall|(?:in )?height)\b", re.I),
     re.compile(r"\bstep(?:'s)? height(?: ?\(?[HhSs]\)?)? ?(?:of|=|:|is|≈)? ?" + _SIZE, re.I),

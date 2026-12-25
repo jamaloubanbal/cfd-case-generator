@@ -51,7 +51,7 @@ def test_the_page_shows_no_false_warning_for_an_imported_mesh(monkeypatch):
     pytest.importorskip("streamlit")
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
-    group = lambda name: SimpleNamespace(name=name, n_faces=4, area=1.0, normal=(1.0, 0.0, 0.0), role=None, planar=True)      # noqa: E731
+    group = lambda name: SimpleNamespace(name=name, n_faces=4, area=1.0, normal=(1.0, 0.0, 0.0), role=None, planar=True, diameter=None)      # noqa: E731
     mesh = SimpleNamespace(patches=[group("inlet"), group("outlet"), group("wall")], n_cells=64, notes=[], non_ortho=0.0,
                            bbox=(0.0, 1.0, 0.0, 1.0, 0.0, 1.0), poly_mesh=Path("/nonexistent"))
     roles = {"inlet": "inlet", "outlet": "outlet", "wall": "wall"}
