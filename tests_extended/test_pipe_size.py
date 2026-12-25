@@ -85,6 +85,7 @@ def test_the_page_warns_before_the_analysis():
 
     at = AppTest.from_function(page, default_timeout=60)
     at.session_state["imported_mesh"] = ImportedMesh(None, [Patch("In", 9, 1., (1, 0, 0), diameter=.06)], 9, (0,) * 6)
+    at.session_state["geometry_source"] = "mesh"
     at.run()
     assert not at.exception and not at.warning
     at.text_area[0].set_value("Water through a round pipe of 20 cm diameter.").run()

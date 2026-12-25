@@ -60,7 +60,9 @@ def render_run_tab(working: dict | None) -> None:
     job: RunJob | None = st.session_state.get(JOB)
     running = bool(job and job.running)
     if working is None and not job:
-        st.info("Describe your problem in the **Setup** tab first; the case is then run from here.",
+        st.info("The geometry has changed since the analysis: analyse the problem again in the **Setup** tab."
+                if st.session_state.get("analysis") else
+                "Describe your problem in the **Setup** tab first; the case is then run from here.",
                 icon="ℹ️")
         return
 

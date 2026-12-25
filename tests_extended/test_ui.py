@@ -101,6 +101,7 @@ def test_a_developed_inlet_with_an_stl_becomes_uniform_and_says_so(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
     with patch("app.ui.problem_input.analyze_cfd_problem", return_value=copy.deepcopy(SIMPLE_FOAM_ANALYSIS)):
         at = _app()
+        at.session_state["geometry_source"] = "stl"
         at.session_state["stl_bytes"] = b"solid x\nendsolid x\n"
         at.session_state["stl_bbox"] = (0.0, 1.0, 0.0, 1.0, 0.0, 1.0)
         at.run()
@@ -172,7 +173,7 @@ def test_setup_shows_the_geometry_drawing_and_survives_a_failing_one():
         return at
 
     at = run()
-    assert any(h.value == "Geometry: Cylinder in cross-flow" for h in at.subheader)
+    assert any(h.value == "Geometry: Cylinder in cross-flow, built by the app" for h in at.subheader)
     assert at.session_state["_geometry_drawing"][1][0].startswith(b"\x89PNG")
     with patch("app.ui.geometry.drawing", side_effect=RuntimeError("no")):
         assert any("No drawing is available" in c.value for c in run().caption)

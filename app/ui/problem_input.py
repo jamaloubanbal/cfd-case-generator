@@ -1,17 +1,13 @@
-"""STL upload, problem description and the "Analyse" step."""
+"""Problem description and the "Analyse" step."""
 
 from __future__ import annotations
-
-from pathlib import Path
 
 import streamlit as st
 
 from app.llm import analyze_cfd_problem
 from app.sanitize import AnalysisError, sanitize_analysis
-from app.stl_parser import stl_bounding_box
+from app.ui.geometry_source import identity, own_geometry, render_file_not_used, source
 from app.ui.mesh_upload import render_size_warning
-
-_STL_KEYS = ("stl_bytes", "stl_name", "stl_bbox", "stl_filename")
 
 _STL_HINT = (
     "\n\n[Note: the user has uploaded a custom STL geometry. This is an external flow "
@@ -19,51 +15,6 @@ _STL_HINT = (
     "for external aerodynamics. Set geometry_type to 'channel' — the actual geometry is "
     "meshed with snappyHexMesh.]"
 )
-
-
-def render_stl_upload() -> None:
-    """Optional STL upload; stores bytes / name / bounding box in session state."""
-    with st.expander("🗂 Upload STL geometry (optional — enables snappyHexMesh workflow)", expanded=False):
-        st.caption(
-            "Upload a surface STL file to generate a **snappyHexMesh** case around your geometry. "
-            "The background mesh bounds are computed from the STL bounding box. Describe the "
-            "flow physics below as usual — solver and BCs are still chosen by the LLM."
-        )
-        stl_file = st.file_uploader(
-            "STL file", type=["stl"], key="stl_upload",
-            help="Binary or ASCII STL. The file stem is used as the patch name ('body.stl' → 'body').",
-        )
-        if stl_file is not None:
-            data = stl_file.read()
-            try:
-                bbox = stl_bounding_box(data)
-            except ValueError as exc:
-                st.error(f"Could not parse STL: {exc}", icon="🚨")
-                return
-            xmin, xmax, ymin, ymax, zmin, zmax = bbox
-            st.session_state.update(
-                stl_bytes=data, stl_name=Path(stl_file.name).stem,
-                stl_bbox=bbox, stl_filename=stl_file.name,
-            )
-            st.success(
-                f"**{stl_file.name}** loaded — {len(data):,} bytes  \n"
-                f"Bounding box: x [{xmin:.4g}, {xmax:.4g}] ({xmax - xmin:.4g} m) · "
-                f"y [{ymin:.4g}, {ymax:.4g}] ({ymax - ymin:.4g} m) · "
-                f"z [{zmin:.4g}, {zmax:.4g}] ({zmax - zmin:.4g} m)",
-                icon="✅",
-            )
-            st.info(
-                "Background mesh extends **2× upstream**, **5× downstream** and **2× on each side** "
-                "of the STL. snappyHexMesh refines to the surface (2 levels) and adds 3 prism layers.",
-                icon="ℹ️",
-            )
-        elif "stl_bytes" in st.session_state:
-            st.info(f"Using previously uploaded **{st.session_state.get('stl_filename', 'geometry.stl')}**. "
-                    "Re-upload to replace, or clear below.")
-            if st.button("Clear STL", key="clear_stl"):
-                for k in _STL_KEYS:
-                    st.session_state.pop(k, None)
-                st.rerun()
 
 
 def render_problem_input() -> None:
@@ -78,6 +29,7 @@ def render_problem_input() -> None:
         key="user_description",
     )
 
+    render_file_not_used(description)
     render_size_warning(description)
 
     # Never disabled: the description and the API key only reach the app when their box loses the
@@ -87,19 +39,21 @@ def render_problem_input() -> None:
             st.warning("Set up the AI model in the sidebar first (its status line says what is missing).", icon="🔑")
         elif not description.strip():
             st.warning("Describe your problem in the box above first.", icon="✏️")
+        elif source() != "text" and own_geometry() is None:
+            st.warning("Load your file under *Geometry* above first, or choose *From my text*.", icon="🧩")
         else:
             _run_analysis(description)
 
 
 def _run_analysis(description: str) -> None:
     from app.mesh_import import map_roles, mesh_hint
-    mesh = st.session_state.get("imported_mesh")
-    has_stl = bool(st.session_state.get("stl_bytes")) and mesh is None   # an imported mesh wins
+    own = own_geometry()
+    mesh = st.session_state["imported_mesh"] if own == "imported_mesh" else None
     error = None
     with st.spinner("Analysing your CFD problem..."):
         try:
             raw = analyze_cfd_problem(
-                description + (mesh_hint(mesh) if mesh else _STL_HINT if has_stl else ""),
+                description + (mesh_hint(mesh) if mesh else _STL_HINT if own else ""),
                 backend=st.session_state.get("backend", "claude"),
                 model=st.session_state.get("model"),
                 api_key=st.session_state.get("api_key"),
@@ -107,7 +61,7 @@ def _run_analysis(description: str) -> None:
                 ollama_timeout=st.session_state.get("ollama_timeout", 300),
             )
             analysis, notes = sanitize_analysis(
-                raw, description, own_geometry="imported_mesh" if mesh else "stl_import" if has_stl else None)
+                raw, description, own_geometry=own)
         except AnalysisError as exc:
             error = f"**The analysis could not be used:** {exc}"
         except RuntimeError as exc:
@@ -133,6 +87,7 @@ def _run_analysis(description: str) -> None:
         st.session_state.update(mesh_roles=roles, mesh_role_notes=role_notes)
 
     st.session_state["analysis"] = analysis
+    st.session_state["analysis_source"] = identity()
     st.session_state["analysis_notes"] = notes
     st.session_state["zip_bytes"] = None
     st.session_state.pop("case_explanation", None)

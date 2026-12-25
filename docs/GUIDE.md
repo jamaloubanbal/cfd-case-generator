@@ -212,8 +212,9 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
 4. Export: *File → Export → UNV*.
 
 **In the app:**
-- **Web app:** open *🧩 Import a SALOME mesh*, upload the `.unv`, describe the flow and click
-  *Analyse*. A table shows the role chosen for each group; change any wrong role before
+- **Web app:** at the top of the Setup tab, set *Geometry* to *My SALOME mesh*, upload the `.unv`, describe the flow and click
+  *Analyse*. What is chosen there is what runs: with *From my text*, a loaded mesh is kept but not used, and after a
+  change the problem has to be analysed again. A table shows the role chosen for each group; change any wrong role before
   generating. If the text gives a pipe diameter and no round opening of the mesh has it (within 10 %), a warning
   appears under the text, before the analysis, and again in the result review. Other shapes and sizes are not compared.
 - **Command line:**

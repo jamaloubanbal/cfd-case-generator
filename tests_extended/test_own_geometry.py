@@ -59,6 +59,7 @@ def test_the_page_shows_no_false_warning_for_an_imported_mesh(monkeypatch):
             patch("app.mesh_import.map_roles", return_value=(roles, [])):
         at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app/main.py"), default_timeout=60)
         at.session_state["imported_mesh"], at.session_state["mesh_filename"] = mesh, "bend.unv"
+        at.session_state["geometry_source"] = "mesh"
         at.run()
         at.sidebar.selectbox(key="provider_choice").set_value("claude").run()
         at.text_area(key="user_description").input(BEND).run()

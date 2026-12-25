@@ -5,6 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from app.geometry_view import GEOMETRY_LABELS, drawing, png
+from app.ui.geometry_source import file_name
 
 
 def _dark() -> bool:
@@ -35,7 +36,9 @@ def render_geometry(slot, working: dict) -> None:
     shown = st.session_state["_geometry_drawing"][1]
     with slot.container():
         st.divider()
-        st.subheader(f"Geometry: {GEOMETRY_LABELS.get(geometry, geometry)}")
+        own = geometry in ("imported_mesh", "stl_import") and file_name("mesh" if geometry == "imported_mesh" else "stl")
+        st.subheader(f"Geometry: your {'mesh' if geometry == 'imported_mesh' else 'STL shape'} {own}" if own else
+                     f"Geometry: {GEOMETRY_LABELS.get(geometry, geometry)}, built by the app")
         if shown is None:
             st.caption("No drawing is available for this geometry.")
             return
