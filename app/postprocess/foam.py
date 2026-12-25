@@ -206,3 +206,43 @@ class FoamCase:
                 cells = self.field(name, time)
                 return np.zeros((n,) + np.shape(cells)[1:])
         return self.field(name, time)[self.owner[self.patch_faces(patch)]]
+
+
+class DecomposedCase(FoamCase):
+    """A case while it runs in parallel: each core writes its cells in ``processor*/``, and only
+    ``reconstructPar`` joins them, at the end.  Internal fields come back in the whole mesh's order."""
+
+    @cached_property
+    def processors(self) -> list[Path]:
+        return sorted(self.path.glob("processor[0-9]*"), key=lambda d: int(d.name[9:]))
+
+    @cached_property
+    def cell_maps(self) -> list[np.ndarray]:
+        """For each core, the numbers of its cells in the whole mesh."""
+        out = []
+        for d in self.processors:
+            _, body, _ = _list_body(_strip_header(_read_text(d / "constant" / "polyMesh" / "cellProcAddressing")))
+            out.append(np.array(body.split(), dtype=int))
+        return out
+
+    @cached_property
+    def n_cells(self) -> int:
+        return sum(len(cells) for cells in self.cell_maps)
+
+    def times(self) -> list[str]:
+        """The times every core has started to write."""
+        if not self.processors:
+            return []
+        common = set.intersection(*(set(FoamCase(d).times()) for d in self.processors))
+        return sorted(common, key=float)
+
+    def field(self, name: str, time: str) -> np.ndarray:
+        out = None
+        for d, cells in zip(self.processors, self.cell_maps):
+            text = _strip_header(_read_text(d / time / name))
+            m = re.search(r"internalField\s+(.*?);\s*\n\s*boundaryField", text, re.S)
+            v = _parse_values(m.group(1), len(cells))
+            if out is None:
+                out = np.empty((self.n_cells, *np.shape(v)[1:]))
+            out[cells] = v
+        return out

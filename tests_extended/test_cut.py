@@ -2,6 +2,7 @@
 
 import copy
 import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -132,6 +133,46 @@ def test_the_flow_of_a_3d_run_is_kept_on_the_cut(tmp_path):
     assert frames[-1].fields["U"].shape == (len(polygons), 3) and np.linalg.norm(frames[-1].fields["U"], axis=1).max() > 0
     assert _figure((polygons, index), _values(frames[-1], "Speed |U|"), "viridis", 0, 1, "t", "l")
     assert _results_picture(tmp_path / "case") == (1, "Cut through the mesh at z = 10 cm: x to the right, y upwards.")
+
+
+@pytest.mark.openfoam
+@pytest.mark.skipif(not (shutil.which("ideasUnvToFoam") and shutil.which("mpirun")), reason="OpenFOAM or MPI not found")
+def test_the_flow_of_a_parallel_run_shows_before_its_parts_are_joined(tmp_path):
+    from app.agent import shorten_run
+    from app.generators import GENERATORS
+    from app.live_run import RunJob
+    from app.mesh_import import apply_roles, attach, import_unv
+    from app.postprocess import FoamCase
+    from app.postprocess.foam import DecomposedCase
+    mesh = import_unv(ROOT / "examples/meshes/l_duct.unv")
+    a = {**copy.deepcopy(SIMPLE_FOAM_ANALYSIS), "n_cores": 2}
+    a = attach(a, mesh, apply_roles(mesh, {"Entree": "inlet", "Sortie": "outlet", "Parois": "wall"}))
+    case = tmp_path / "case"
+    GENERATORS["simpleFoam"]().generate(a, case)
+    shorten_run(case)
+    job = RunJob(case, tmp_path / "work")
+    job._seen = set()
+    for command in (["decomposePar"], ["mpirun", "-np", "2", "simpleFoam", "-parallel"]):
+        job._capture_frames()
+        assert job.flow()[1] == []                                  # nothing written yet
+        subprocess.run([*command], cwd=case, check=True, capture_output=True, timeout=200)
+    job._capture_frames()
+    frames, last = job.flow()[1], DecomposedCase(case).latest_time()
+    assert FoamCase(case).times() == ["0"] and frames and frames[-1].time == float(last)
+    parts = {f: DecomposedCase(case).field(f, last) for f in ("U", "p", "k")}
+    u = case / "processor1" / last / "U"
+    text = u.read_text()
+    u.write_text(text[:len(text) // 2])                             # one core is still writing
+    job._seen, n = set(), len(frames)
+    job._capture_frames()
+    assert last not in job._seen
+    u.write_text(text)
+    subprocess.run(["reconstructPar"], cwd=case, check=True, capture_output=True, timeout=200)
+    for f, v in parts.items():
+        np.testing.assert_allclose(v, FoamCase(case).field(f, last), rtol=1e-6)
+    job._seen = {f"{fr.time:g}" for fr in frames}
+    job._capture_frames()
+    assert len(job.flow()[1]) >= n and not {last} - job._seen       # the joined result is not shown twice
 
 
 def _results_picture(case_dir):

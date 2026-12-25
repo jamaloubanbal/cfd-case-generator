@@ -97,11 +97,10 @@ def _cores_input(where) -> bool:
     if "run_cores" not in st.session_state:
         st.session_state["run_cores"] = chosen_cores()
     n = where.number_input("CPU cores", 1, 256, step=1, key="run_cores",
-                           help="More cores make a large mesh faster; the results stay the same up to small "
-                                "numerical differences. Also used for the case you download in the Setup tab.")
+                           help=f"The computer that runs the app has {have}. More cores make a large mesh "
+                                "faster; the results stay the same up to small numerical differences. Also used "
+                                "for the case you download in the Setup tab.")
     st.session_state["last_cores"] = n           # a widget that is not drawn loses its value
-    where.caption(f"The computer that runs the app has {have} core{'s' * (have > 1)}."
-                  + (f" The mesh is split in {n} parts, joined again at the end." if 1 < n <= have else ""))
     if n > have:
         st.warning(f"**{n} cores chosen, but the computer that runs the app has {have}.** Choose {have} or fewer to run here. "
                    "The case you download in the Setup tab can use more, on a larger computer.", icon="⚠️")

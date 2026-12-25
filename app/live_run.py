@@ -63,6 +63,11 @@ class Snapshot:
         return self.segments[-1].steps if self.segments else []
 
 
+def _written(path: Path) -> bool:
+    """Whether OpenFOAM has finished writing this field file (it ends with a comment line)."""
+    return path.exists() and path.read_bytes()[-200:].rstrip().endswith(b"//")
+
+
 def _controls(case_dir: Path) -> tuple[str, bool, float | None]:
     """Solver application, transient?, endTime from system/controlDict."""
     t = (case_dir / "system" / "controlDict").read_text()
@@ -218,17 +223,21 @@ class RunJob:
     def _capture_frames(self) -> None:
         from app.postprocess import FoamCase
         from app.postprocess.cut import cut
+        from app.postprocess.foam import DecomposedCase
         from app.postprocess.render import front_polygons
         from app.review import idle_components
         try:
-            case = FoamCase(self.case_dir)
-            for name in case.times():
+            # in parallel, the joined times only exist at the end: read the parts meanwhile
+            whole, parts = FoamCase(self.case_dir), DecomposedCase(self.case_dir)
+            for case, name in [(c, t) for c in (whole, parts) for t in c.times()]:
                 if name in self._seen or float(name) == 0:
                     continue
-                d = self.case_dir / name
-                u = d / "U"
-                if not u.exists() or not u.read_bytes()[-200:].rstrip().endswith(b"//"):
+                dirs = [p / name for p in parts.processors] if case is parts else [self.case_dir / name]
+                if not all(_written(d / "U") for d in dirs):
                     continue                        # still being written
+                written = [f for f in _FRAME_FIELDS if (dirs[0] / f).exists()]
+                if case is parts and not all(_written(d / f) for d in dirs for f in written):
+                    continue
                 if self.flow_mesh is None:          # only now: snappyHexMesh replaces the first mesh
                     try:
                         self.flow_mesh = front_polygons(case)
@@ -242,13 +251,12 @@ class RunJob:
                         self.flow_cut, self.flow_note = c, c.text
                         self.flow_mesh = (c.polygons, np.arange(len(c.cells)))
                 fields, idle = {}, frozenset()
-                for f in _FRAME_FIELDS:
-                    if (d / f).exists():
-                        v = case.field(f, name)
-                        if np.ndim(v) and len(v) == case.n_cells:
-                            if f == "U":
-                                idle = frozenset(idle_components(v))
-                            fields[f] = np.asarray(v if self.flow_cut is None else v[self.flow_cut.cells], dtype=np.float32)
+                for f in written:
+                    v = case.field(f, name)
+                    if np.ndim(v) and len(v) == case.n_cells:
+                        if f == "U":
+                            idle = frozenset(idle_components(v))
+                        fields[f] = np.asarray(v if self.flow_cut is None else v[self.flow_cut.cells], dtype=np.float32)
                 self._seen.add(name)
                 with self._lock:
                     self.frames.append(Frame(float(name), fields, idle))
