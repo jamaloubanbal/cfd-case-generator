@@ -286,6 +286,12 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
         notes.append(f"The description asks for the {asked} model — using it (instead of "
                      f"{a['turb_model']}).")
         a["turb_model"] = asked
+    if (description and not asked and a["turb_model"] == "kEpsilon" and a["solver"] == "buoyantSimpleFoam"
+            and a.get("geometry_type") == "cavity" and not own_geometry):
+        # the wall cells must resolve the thin layer that carries the heat; k-ε wall functions need thick ones
+        notes.append("Heated cavity: k-ω SST instead of kEpsilon, whose wall functions do not suit the thin cells "
+                     "this flow needs (ask for k-ε in the description to keep it).")
+        a["turb_model"] = "kOmegaSST"
     if asked and a["Re"] is not None and a["Re"] < _LAMINAR_BELOW:
         notes.append(f"Re = {a['Re']:.3g} is laminar, but {asked} is kept because the description "
                      "asks for it.")

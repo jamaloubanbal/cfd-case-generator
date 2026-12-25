@@ -91,6 +91,7 @@ flowchart LR
      with an inlet velocity (outside a plume) becomes simpleFoam
    - plumes: one upward source and the ambient temperature, k-ω SST (k-ε on request), and
      Sutherland's viscosity law when the description asks for it
+   - heated cavities: k-ω SST where the model chose k-ε (k-ε on request); laminar and Spalart-Allmaras are kept
    - natural convection: the hot and cold wall temperatures and the cavity's width and height written in the
      description replace different ones from the model; the hot wall is on the right when the description says so
      (else on the left); a cavity heated from below is reported as not represented

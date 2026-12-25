@@ -104,6 +104,24 @@ def test_mesh_and_iterations_of_a_tall_cavity():
     assert (square["nx"], square["ny"]) == (50, 50) and "n_iterations" not in square
 
 
+_SQUARE = "Natural convection of air in a square cavity, 1 m high and 1 m wide, hot wall 40 °C, cold wall 20 °C."
+
+
+@pytest.mark.parametrize("model, text, own, expected", [
+    ("kEpsilon", _SQUARE, None, "kOmegaSST"),
+    ("kEpsilon", _SQUARE + " Use the k-epsilon model.", None, "kEpsilon"),
+    ("kOmegaSST", _SQUARE + " Use k-ε.", None, "kEpsilon"),
+    ("laminar", _SQUARE, None, "laminar"),
+    ("SpalartAllmaras", _SQUARE, None, "SpalartAllmaras"),
+    ("kEpsilon", None, None, "kEpsilon"),                                  # no text: the analysis is the request
+    ("kEpsilon", _SQUARE, "imported_mesh", "kEpsilon"),                    # its wall cells are what they are
+])
+def test_k_omega_sst_is_the_default_of_a_heated_cavity(model, text, own, expected):
+    a, notes = sanitize_analysis(_model(turb_model=model), text, own_geometry=own)
+    assert a["turb_model"] == expected
+    assert any(n.startswith("Heated cavity: k-ω SST") for n in notes) == (model == "kEpsilon" and expected == "kOmegaSST")
+
+
 # ── Imported meshes ──────────────────────────────────────────────────────────
 
 def _p(name, **more):
