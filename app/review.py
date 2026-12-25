@@ -10,6 +10,7 @@ suit. ``review(case_dir)`` reads the results and computes, in Python:
 * **steady flow**: how much the velocity still changes between the last two saved results;
 * **mass balance**: net flux through the open boundaries;
 * **wall y⁺**: from the near-wall cells, against the model's valid range;
+* **separation**: a note where k-ω SST with wall functions may place it wrongly;
 * **field sanity**: NaN, velocities far above the inflow, negative k, alpha out of [0, 1].
 
 ``explain(review, …)`` then asks an LLM (optional) for a verdict, a plain-language
@@ -37,6 +38,8 @@ _VERDICT = {0: "trustworthy", 1: "questionable", 2: "unreliable"}
 _TRANSIENT = {"pimpleFoam", "interFoam"}
 _NO_FLOW = 1e-9                         # m/s: below this nothing flows (micro-channels have about 1e-6)
 _STILL_CHANGING = 0.01                  # velocity change per 100 iterations; settled runs end below 0.003
+_Y_PLUS_RESOLVED = 5                    # mean y⁺ up to which the flow is calculated down to the wall
+_SEPARATED = 0.01                       # share of the wall area with backflow worth a note
 _Y_PLUS_LAMINAR = 11.53       # where the viscous and log layers meet (κ = 0.41, E = 9.8), as in OpenFOAM
 
 
@@ -140,6 +143,8 @@ def review(case_dir: str | Path) -> Review:
     _check_size(r, case, analysis, description)
     _check_mass(r, case, t)
     _check_yplus(r, case, t, analysis, case_dir)
+    if not transient:
+        _check_separation(r, case, t, analysis, case_dir)
     u_ref = inlet_speed or _buoyant_velocity(case, t, analysis) or analysis.get("characteristic_velocity")
     _check_fields(r, case, t, u_ref)
     return r
@@ -350,7 +355,7 @@ def _check_mass(r: Review, case, t: str) -> None:
           msg if imbalance < 0.01 else msg + " The solution is not converged or the outlet is reversed.")
 
 
-def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> None:
+def _turbulence_model(case_dir: Path, analysis: dict) -> str:
     model = analysis.get("turb_model") or ""
     tp = case_dir / "constant/turbulenceProperties"
     if tp.exists() and re.search(r"simulationType\s+laminar", tp.read_text()):
@@ -358,6 +363,11 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
     elif not model and tp.exists():                 # no saved analysis: read the case's model
         m = re.search(r"RASModel\s+(\w+)\s*;", tp.read_text())
         model = m.group(1) if m else model
+    return model
+
+
+def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> None:
+    model = _turbulence_model(case_dir, analysis)
     walls = [p for p, b in case.boundary.items() if b["type"] == "wall" and b["nFaces"]]
     nu = _nu(case_dir, analysis)
     if model == "laminar" or not walls or not nu:
@@ -404,7 +414,7 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
         else:
             r.add("Wall y⁺", "pass", f"y⁺ {span}: suitable for k-ε wall functions.")
     else:                      # kOmegaSST, SpalartAllmaras: resolved (≤ 5) or wall functions
-        if mean <= 5:
+        if mean <= _Y_PLUS_RESOLVED:
             r.add("Wall y⁺", "pass", f"y⁺ {span}: the viscous sublayer is resolved.")
         elif mean > 300:
             r.add("Wall y⁺", "warn", f"y⁺ {span}: above 300; refine near walls.")
@@ -413,6 +423,26 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
                                      "treatment copes, but y⁺ < 5 or 30–300 is more accurate.")
         else:
             r.add("Wall y⁺", "pass", f"y⁺ {span}: in the wall-function range.")
+
+
+def _check_separation(r: Review, case, t: str, analysis: dict, case_dir: Path) -> None:
+    """k-ω SST with wall functions: a separated flow can settle on a wrong answer that passes every
+    other check, so say it.  Information only: such meshes are often fine."""
+    y_plus = r.facts.get("y_plus", {}).get("mean", 0)
+    if _turbulence_model(case_dir, analysis) != "kOmegaSST" or y_plus <= _Y_PLUS_RESOLVED:
+        return
+    from app.postprocess.separation import separated_share
+    walls = [p for p, b in case.boundary.items() if b["type"] == "wall" and b["nFaces"]]
+    try:
+        share = separated_share(case, case.field("U", t), walls)
+    except Exception:
+        return
+    if share < _SEPARATED:
+        return
+    r.facts["separated_wall_share"] = round(share, 3)
+    r.add("Separation", "info", f"The flow runs backwards along {share:.0%} of the wall area. With wall functions, k-ω SST can "
+                                "place a separation wrongly on a smooth wall, even on the wrong side. If it matters, compare "
+                                "with a mesh resolved to the wall (y⁺ about 1). At a sharp edge its start is fixed by the shape.")
 
 
 def _check_fields(r: Review, case, t: str, u_ref: float | None) -> None:

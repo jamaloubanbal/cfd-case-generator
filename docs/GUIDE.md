@@ -546,6 +546,7 @@ judges a case after it has run, from its results and the request saved with it
 | Steady flow | Steady runs that stop at `endTime`: the change of the velocity between the last two saved results; a warning above 1 % per 100 iterations. Small residuals alone do not exclude a slow drift |
 | Mass balance | Net `phi` through the open boundaries, as a fraction of the inflow |
 | Wall y⁺ | From the wall-adjacent cells as in OpenFOAM's `yPlus`: with k-based wall functions from k in the log layer and from the wall shear below it, otherwise from the wall shear; against the model's range |
+| Separation | A note, which does not change the verdict: steady k-ω SST with wall functions (mean y⁺ above 5) and backflow along at least 1 % of the wall area. On a smooth wall such a case can settle on a wrong answer that passes all other checks; a mesh with y⁺ about 1 tells. Backflow is judged against the fastest flow in front of each wall face ([`separation.py`](../app/postprocess/separation.py)) |
 | Fields | NaN, velocities over 10× the inflow, negative k, alpha outside [0, 1] |
 
 The verdict is *trustworthy* (all pass), *questionable* (a warning) or *unreliable* (a
