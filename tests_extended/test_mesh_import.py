@@ -100,6 +100,32 @@ def test_the_built_in_geometries_keep_their_pressure_solver(tmp_path):
     assert "nNonOrthogonalCorrectors 2;" in text and "DICGaussSeidel" not in text
 
 
+def test_only_imported_meshes_limit_the_velocity_scheme(tmp_path):
+    from app.generators import GENERATORS
+    from tests.fixtures import SIMPLE_FOAM_ANALYSIS
+    GENERATORS["simpleFoam"]().generate(copy.deepcopy(SIMPLE_FOAM_ANALYSIS), tmp_path)
+    assert "div(phi,U)      Gauss linearUpwind grad(U);" in (tmp_path / "system/fvSchemes").read_text()
+
+
+@pytest.mark.openfoam
+@pytest.mark.skipif(not shutil.which("ideasUnvToFoam"), reason="OpenFOAM not found")
+def test_no_false_velocity_peak_on_tetrahedra(tmp_path):
+    """A straight box duct, 5 m/s at the inlet: plain linearUpwind gave 6.5 m/s and seven times the pressure drop."""
+    from app.generators import GENERATORS
+    from app.postprocess import FoamCase
+    from tests.fixtures import SIMPLE_FOAM_ANALYSIS
+    mesh = import_unv(Path(__file__).resolve().parent.parent / "examples/meshes/box_duct_salome.unv")
+    a = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+    a.update(turb_model="kOmegaSST", characteristic_length=0.2,
+             boundary_conditions=[{"patch_name": "inlet", "type": "fixedValue", "values": {"U": [5.0, 0, 0]}}])
+    GENERATORS["simpleFoam"]().generate(attach(a, mesh, apply_roles(mesh, heuristic_roles(mesh.patches))), tmp_path / "case")
+    run = subprocess.run(["simpleFoam", "-case", str(tmp_path / "case")], capture_output=True, text=True, timeout=120)
+    assert "solution converged" in run.stdout
+    case = FoamCase(tmp_path / "case")
+    U, p = (case.field(f, case.latest_time()) for f in ("U", "p"))
+    assert np.linalg.norm(U, axis=1).max() < 5.5 and np.ptp(p) < 2.0
+
+
 @pytest.mark.parametrize("shift, angle", [(0.0, 0.0), (0.5, 26.565)])
 def test_non_orthogonality_of_two_cells(shift, angle):
     case = SimpleNamespace(neighbour=np.array([1]), owner=np.array([0, 0, 1]), face_areas=np.array([[2.0, 0, 0]] * 3),

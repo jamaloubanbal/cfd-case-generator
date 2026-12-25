@@ -38,7 +38,13 @@ gradSchemes
 divSchemes
 {
     default         none;
+{% if geometry_type == "imported_mesh" %}
+    // Same upwind estimate, but never beyond the linear value: on a coarse mesh,
+    // plain linearUpwind is less accurate in bends and gives false peaks on tetrahedra.
+    div(phi,U)      Gauss linearUpwindV grad(U);
+{% else %}
     div(phi,U)      Gauss linearUpwind grad(U);
+{% endif %}
 {% if turb_model in ('kEpsilon', 'kOmegaSST') %}
     div(phi,k)      Gauss upwind;
 {% endif %}

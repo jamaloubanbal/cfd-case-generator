@@ -236,12 +236,15 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
    cell is square to its neighbours (non-orthogonality under 1°), the case skips the extra
    pressure solves that only correct for skewed cells: same converged result, much faster.
    The pressure solver also uses a smoother that copes with very flat wall cells.
+   Steady incompressible cases use the `linearUpwindV` velocity scheme instead of `linearUpwind`:
+   it is more accurate in bends on a coarse mesh and avoids false velocity peaks on tetrahedra (on the
+   box duct below, at most 5.2 m/s instead of 6.5 m/s for a 5 m/s inlet).
 
 **Real SALOME export:** [`examples/meshes/box_duct_salome.unv`](../examples/meshes/box_duct_salome.unv)
 was produced by SALOME 9.16 itself: a NETGEN tetrahedral mesh of a box duct with groups
 `entree`, `sortie` and `parois`, scripted without the GUI by
 [`scripts/salome_box_duct.py`](../scripts/salome_box_duct.py). It imports, passes `checkMesh`,
-converges in 181 iterations and conserves mass to 0.3 %.
+converges in 151 iterations and conserves mass (net flux 0.00 % of the inflow).
 
 **Example:** [`examples/meshes/l_duct.unv`](../examples/meshes/l_duct.unv) is an L-shaped duct
 (4 608 cells) with groups `Entree`, `Sortie` and `Parois`. It is written by
