@@ -401,9 +401,14 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
             y = np.where(y_k >= _Y_PLUS_LAMINAR, y_k, y)
         yp.append(y)
         area.append(np.linalg.norm(fa[s], axis=1))
+    means = [float(np.average(y, weights=a)) for y, a in zip(yp, area)]
+    by_wall = (" The walls differ: " + ", ".join(f"'{p}' {float(f'{m:.2g}'):g}" for p, m in zip(walls, means))
+               + ". Judge the one that matters to you." if max(means) > 3 * min(means) else "")
     yp, area = np.concatenate(yp), np.concatenate(area)
     mean, p95 = float(np.average(yp, weights=area)), float(np.percentile(yp, 95))
     r.facts["y_plus"] = {"mean": round(mean, 2), "p95": round(p95, 2)}
+    if len(means) > 1:
+        r.facts["y_plus"]["walls"] = {p: round(m, 2) for p, m in zip(walls, means)}
     span = f"mean {mean:.3g}, 95th percentile {p95:.3g}"
     if model == "kEpsilon":
         if mean < 11:
@@ -423,16 +428,20 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
                                      "treatment copes, but y⁺ < 5 or 30–300 is more accurate.")
         else:
             r.add("Wall y⁺", "pass", f"y⁺ {span}: in the wall-function range.")
+    r.checks[-1].message += by_wall
 
 
 def _check_separation(r: Review, case, t: str, analysis: dict, case_dir: Path) -> None:
     """k-ω SST with wall functions: a separated flow can settle on a wrong answer that passes every
     other check, so say it.  Information only: such meshes are often fine."""
-    y_plus = r.facts.get("y_plus", {}).get("mean", 0)
-    if _turbulence_model(case_dir, analysis) != "kOmegaSST" or y_plus <= _Y_PLUS_RESOLVED:
+    y_plus = r.facts.get("y_plus", {})
+    if _turbulence_model(case_dir, analysis) != "kOmegaSST" or y_plus.get("mean", 0) <= _Y_PLUS_RESOLVED:
         return
     from app.postprocess.separation import separated_share
     walls = [p for p, b in case.boundary.items() if b["type"] == "wall" and b["nFaces"]]
+    n_walls = len(walls)
+    if "walls" in y_plus:                         # those with wall functions
+        walls = [p for p in walls if y_plus["walls"].get(p, 0) > _Y_PLUS_RESOLVED]
     try:
         share = separated_share(case, case.field("U", t), walls)
     except Exception:
@@ -440,7 +449,8 @@ def _check_separation(r: Review, case, t: str, analysis: dict, case_dir: Path) -
     if share < _SEPARATED:
         return
     r.facts["separated_wall_share"] = round(share, 3)
-    r.add("Separation", "info", f"The flow runs backwards along {share:.0%} of the wall area. With wall functions, k-ω SST can "
+    of = "the wall area" if len(walls) == n_walls else "the area of " + ", ".join(f"'{p}'" for p in walls)
+    r.add("Separation", "info", f"The flow runs backwards along {share:.0%} of {of}. With wall functions, k-ω SST can "
                                 "place a separation wrongly on a smooth wall, even on the wrong side. If it matters, compare "
                                 "with a mesh resolved to the wall (y⁺ about 1). At a sharp edge its start is fixed by the shape.")
 

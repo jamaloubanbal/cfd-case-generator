@@ -40,6 +40,22 @@ def test_y_plus_in_the_log_layer_comes_from_k_with_a_k_based_wall_function(tmp_p
     assert _yplus(tmp_path, u=1.0, k=k, nut=0.0, patch_type="nutUSpaldingWallFunction") == pytest.approx(shear, abs=0.01)
 
 
+def test_walls_that_differ_are_listed(tmp_path):
+    """A coarse wall far away hid a plate resolved to the wall: only their common mean was given."""
+    class Case:
+        path = tmp_path
+        boundary = {"plate": {"type": "wall", "nFaces": 1}, "far": {"type": "wall", "nFaces": 1}}
+        cell_centres, face_centres = np.array([[0, D, 0.0], [5, 10 * D, 0]]), np.array([[0, 0, 0.0], [5, 0, 0]])
+        face_areas, owner = np.array([[0, -1.0, 0], [0, -1.0, 0]]), np.array([0, 1])
+        field = staticmethod(lambda name, t: np.array([[0.01, 0, 0.0], [1, 0, 0]]))
+        patch_field = staticmethod(lambda name, t, p: np.array([[0, 0, 0.0]]) if name == "U" else np.array([0.0]))
+        patch_faces = staticmethod(lambda p: slice(0, 1) if p == "plate" else slice(1, 2))
+    r = Review(tmp_path)
+    _check_yplus(r, Case, "5", {"turb_model": "kOmegaSST", "fluid": {"nu": NU}}, tmp_path)
+    assert r.facts["y_plus"]["walls"] == pytest.approx({"plate": 1.0, "far": 31.62}, abs=0.01)
+    assert "'plate' 1, 'far' 32" in r.checks[0].message
+
+
 def test_a_stop_soon_after_the_case_was_written_is_dated_past_openfoams_skew(tmp_path):
     """OpenFOAM ignores a change dated less than 10 s after the file it read."""
     control = tmp_path / "system/controlDict"
