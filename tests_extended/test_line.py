@@ -224,3 +224,10 @@ def test_measurements_on_the_page(monkeypatch):
     assert float(at.markdown[0].value.split("RMS): **")[1].split()[0]) < .02
     at.number_input[0].set_value(1.).run()                                       # metres: far outside the line
     assert any("None of the 9 measured points" in w.value and "length unit" in w.value for w in at.warning)
+
+
+def test_the_app_hides_the_browser_message_on_number_boxes():
+    from pathlib import Path
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file(str(Path(__file__).parents[1] / "app" / "main.py"), default_timeout=60).run()
+    assert not at.exception and any("cfdNumberBoxes" in str(e.proto) for e in at.get("html"))

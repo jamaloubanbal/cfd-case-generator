@@ -34,6 +34,7 @@ from app.ui.parameter_editor import render_parameter_editor  # noqa: E402
 from app.ui.physics_checks import render_physics_checks  # noqa: E402
 from app.ui.problem_input import render_problem_input, render_stl_upload  # noqa: E402
 from app.ui.mesh_upload import render_mesh_upload, render_role_editor  # noqa: E402
+from app.ui.number_boxes import hide_browser_messages  # noqa: E402
 from app.ui.run_panel import (  # noqa: E402
     chosen_cores, reconnect_notice, render_results_tab, render_run_tab, restore_run,
 )
@@ -77,3 +78,5 @@ with tab_results:
 
 with tab_log:
     render_convergence_monitor()
+
+hide_browser_messages()                 # last: it takes no room at the top of the page
