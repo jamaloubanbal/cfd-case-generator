@@ -131,23 +131,48 @@ def _saved(case_dir: Path) -> tuple[list[str], list[str]]:
 
 
 def continue_from(case_dir: Path) -> str | None:
-    """The saved time a finished or stopped run can continue from; None if it converged
-    (it would stop again at once) or saved nothing complete."""
+    """The saved time a finished or stopped run can continue from; None if it saved nothing complete, or
+    if it met its residual targets and its flow has settled."""
     case_dir = Path(case_dir)
-    log = case_dir / f"log.{_solver(case_dir)}"
-    if not log.exists() or "solution converged in" in log.read_text(errors="replace"):
+    if not (case_dir / f"log.{_solver(case_dir)}").exists():
         return None
     complete, _ = _saved(case_dir)
-    return complete[-1] if complete else None
+    if not complete or met_targets(case_dir) and not _drifts(case_dir):
+        return None
+    return complete[-1]
+
+
+def met_targets(case_dir: Path) -> bool:
+    return "solution converged in" in (case_dir / f"log.{_solver(case_dir)}").read_text(errors="replace")
+
+
+def _drifts(case_dir: Path) -> bool:
+    from app.postprocess.foam import FoamCase
+    from app.review import is_drifting
+    case = FoamCase(case_dir)
+    try:
+        return is_drifting(case, case.latest_time(), _solver(case_dir))
+    except (OSError, ValueError):
+        return False
+
+
+def _lower_targets(case_dir: Path) -> None:
+    """A run that met its residual targets would stop again at once: lower them 100 times."""
+    file = case_dir / "system" / "fvSolution"
+    text = file.read_text()
+    file.write_text(re.sub(r"(residualControl\s*\{)([^}]*)", lambda m: m[1] + re.sub(
+        r"(\n\s*\S+\s+)([\d.eE+-]+);", lambda v: f"{v[1]}{float(v[2]) / 100:g};", m[2]), text))
 
 
 def continue_run(case_dir: Path, more: float, timeout: int | None = None, on_process=None) -> int:
     """Continue the solver from its last saved result for *more* iterations (steady) or seconds
-    (transient), with the same settings and cores.  Earlier results and the earlier log are kept."""
+    (transient), with the same settings and cores (but see _lower_targets).  Earlier results and the earlier log are kept."""
     case_dir = Path(case_dir)
     start, app = continue_from(case_dir), _solver(case_dir)
     if start is None or not more > 0:
         raise ValueError("this run cannot be continued")
+    if met_targets(case_dir):
+        _lower_targets(case_dir)
     parts = sorted(case_dir.glob("processor[0-9]*"))
     for t in _saved(case_dir)[1]:                       # half-written: OpenFOAM would start from them
         for d in [case_dir, *parts]:

@@ -478,7 +478,8 @@ background and the live monitor refreshes every 1.5 s:
 - when a run ends at its last iteration, is stopped or reaches the time limit, *Continue the run* goes on from the
   last complete result for as many iterations (or seconds) as you choose, with the settings and cores of that run. The
   residuals and the flow pictures follow on, and the earlier log is kept as `log.<solver>.until_<time>`. A
-  steady run that has met its residual targets has nothing to continue.
+  steady run that has met its residual targets can only be continued if its flow still drifts (see *Steady flow* in
+  the [review](#result-review)); its targets are then lowered 100 times, or it would stop again at once.
 - beside the residuals, the **flow** (OpenFOAM cases; a 3-D mesh is shown on a plane cut through its
   inlets and outlets, named under the picture): the latest result drawn cell by
   cell each time the solver writes one, as speed, cross-flow velocity (vortex shedding),
@@ -557,7 +558,7 @@ judges a case after it has run, from its results and the request saved with it
 |---|---|
 | Request | Inlet speed read from `0/U`, Re and Mach computed from it, against the speed (m/s, cm/s, mm/s, km/h, ft/s, mph or knots), Re or Mach stated in the description |
 | Convergence | Steady: residual control met, or final residuals; transient: final Courant number |
-| Steady flow | Steady runs that stop at `endTime`: the change of the velocity between the last two saved results; a warning above 1 % per 100 iterations. Small residuals alone do not exclude a slow drift |
+| Steady flow | Steady runs that stop at `endTime`: the change of the velocity between the last two saved results; a warning above 1 % per 100 iterations. All steady runs, also those that met their residual targets: the change still to come if the run went on for as many iterations again, estimated from how fast the changes between the last three saved results die out; a warning above 5 % of the velocity, or of the temperature range in buoyant flow. Small residuals alone do not exclude a slow drift. The estimate tends to be too low early in a run, and needs three saved results ([`drift.py`](../app/postprocess/drift.py)) |
 | Mass balance | Net `phi` through the open boundaries, as a fraction of the inflow |
 | Wall y⁺ | From the wall-adjacent cells as in OpenFOAM's `yPlus`: with k-based wall functions from k in the log layer and from the wall shear below it, otherwise from the wall shear; against the model's range. If the walls differ by more than a factor of 3, the value of each is given: the mean can hide a fine wall behind a coarse one |
 | Separation | A note, which does not change the verdict: steady k-ω SST with wall functions (mean y⁺ above 5) and backflow along at least 1 % of the area of the walls with a mean y⁺ above 5. On a smooth wall such a case can settle on a wrong answer that passes all other checks; a mesh with y⁺ about 1 tells. Backflow is judged against the fastest flow in front of each wall face ([`separation.py`](../app/postprocess/separation.py)) |

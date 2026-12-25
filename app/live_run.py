@@ -208,7 +208,9 @@ class RunJob:
 
     def _continue_openfoam(self) -> None:
         """No repair here: the case has run before, and a repair would start it again from zero."""
-        from app.agent import TIMED_OUT, continue_run, diagnose
+        from app.agent import TIMED_OUT, continue_run, diagnose, met_targets
+        if met_targets(self.case_dir):
+            self.messages.append("the run had met its residual targets but its flow still drifts: targets lowered 100 times")
 
         def on_process(proc) -> None:               # the earlier log has been set aside by now
             with self._lock:

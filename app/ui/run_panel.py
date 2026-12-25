@@ -9,7 +9,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from app.agent import RUN_TIMEOUT, shorten_run
+from app.agent import RUN_TIMEOUT, met_targets, shorten_run
 from app import live_run
 from app.live_run import RunJob
 from app.ui.explore import render_fields
@@ -156,7 +156,8 @@ def _continue_box(job: RunJob) -> None:
         more = c1.number_input("More simulated time [s]", min_value=0.0, value=float(f"{left if left > 0.05 * t else t:.3g}"),
                                format="%g", key=f"more_time_{start}")
     else:
-        more = c1.number_input("More iterations", 100, 100_000, max(100, 100 * round(left / 100)) if left > 0 else 1000,
+        more = c1.number_input("More iterations", 100, 100_000, max(100, 100 * round(left / 100)) if left > 0 and not met_targets(job.case_dir) else
+                               min(100_000, max(1000, 100 * round(t / 100))),
                                step=100, key=f"more_iterations_{start}")
     where = f"{t + more:.4g} s" if job.transient else f"iteration {t + more:.0f}"
     if c2.button("⏩ Continue the run", key="btn_continue_run", disabled=not more > 0,

@@ -38,6 +38,7 @@ _VERDICT = {0: "trustworthy", 1: "questionable", 2: "unreliable"}
 _TRANSIENT = {"pimpleFoam", "interFoam"}
 _NO_FLOW = 1e-9                         # m/s: below this nothing flows (micro-channels have about 1e-6)
 _STILL_CHANGING = 0.01                  # velocity change per 100 iterations; settled runs end below 0.003
+_STILL_TO_COME = 0.05                   # estimated change if the run went on for as long again (see postprocess/drift.py)
 _Y_PLUS_RESOLVED = 5                    # mean y⁺ up to which the flow is calculated down to the wall
 _SEPARATED = 0.01                       # share of the wall area with backflow worth a note
 _Y_PLUS_LAMINAR = 11.53       # where the viscous and log layers meet (κ = 0.41, E = 9.8), as in OpenFOAM
@@ -133,8 +134,10 @@ def review(case_dir: str | Path) -> Review:
     transient = app in _TRANSIENT or bool(analysis.get("is_transient"))
 
     _check_convergence(r, log, transient, parse_foam_log(log), _idle_components(case, t))
-    if not transient and "converged in" not in r.checks[-1].message and r.checks[-1].status != "fail":
-        _check_settled(r, case, t)
+    if not transient and r.checks[-1].status != "fail":
+        if "converged in" not in r.checks[-1].message:
+            _check_settled(r, case, t)
+        _check_drift(r, case, t, app)
     unsettled = [c for c in r.checks if c.name in ("Convergence", "Steady flow") and c.status in ("warn", "fail")]
     if not transient and unsettled and analysis.get("geometry_type") in ("cylinder", "rectangular_obstacle"):
         unsettled[-1].message += (" Likely cause: the wake of the bluff body sheds vortices, so the flow has "
@@ -235,6 +238,41 @@ def _check_settled(r: Review, case, t: str) -> None:
                                      "result: run longer. If it never settles, the flow may have no steady solution.")
     else:
         r.add("Steady flow", "pass", f"The flow has settled: the velocity moved by {said} per 100 iterations at the end.")
+
+
+def still_to_come(case, t: str, app: str) -> dict[str, float]:
+    """Estimated further change of the velocity (and of the temperature in buoyant flow), as a share of the field."""
+    from app.postprocess import drift
+    found = {what: drift.estimate(case, name, t) for name, what in
+             (("U", "velocity"), ("T", "temperature"))[:2 if app == "buoyantSimpleFoam" else 1]}
+    return {what: d.ahead for what, d in found.items() if d}
+
+
+def is_drifting(case, t: str, app: str) -> bool:
+    return any(v > _STILL_TO_COME for v in still_to_come(case, t, app).values())
+
+
+def _check_drift(r: Review, case, t: str, app: str) -> None:
+    """Small changes per iteration that add up: also for a run that met its residual targets, which are blind to them."""
+    ahead = still_to_come(case, t, app)
+    if not ahead:
+        return
+    r.facts["estimated_change_to_come"] = {what: float(f"{v:.3g}") for what, v in ahead.items()}
+    if r.checks[-1].name == "Steady flow" and r.checks[-1].status == "warn":
+        return                                                # already said, and early estimates are too low
+    parts = [f"the {what} {{}}by about {v:.0%}" for what, v in ahead.items() if v >= 0.005]
+    said = " and ".join(p.format("" if i else "would still change ") for i, p in enumerate(parts))
+    if max(ahead.values()) > _STILL_TO_COME:
+        r.checks = [c for c in r.checks if c.name != "Steady flow"]
+        r.add("Steady flow", "warn", f"The flow still drifts slowly: if the run went on for as many iterations again, {said} "
+                                     "(an estimate from the last three saved results). Small residuals do not show this. "
+                                     "This is not a final result: continue the run.")
+    elif max(ahead.values()) >= 0.01:
+        extra = f"If the run went on for as many iterations again, {said} (an estimate)."
+        if r.checks[-1].name == "Steady flow":
+            r.checks[-1].message += " " + extra
+        else:
+            r.add("Steady flow", "pass", extra)
 
 
 def _inlet_patches(case) -> list[str]:

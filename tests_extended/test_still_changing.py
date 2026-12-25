@@ -1,9 +1,12 @@
 """The review tells a settled steady flow from one that still changes, although all residuals are small."""
 
+import math
+
 import numpy as np
 import pytest
 
-from app.review import Review, _check_settled
+from app.postprocess.drift import estimate
+from app.review import Review, _check_drift, _check_settled
 
 
 def _check(tmp_path, fields: dict, final: str):
@@ -44,3 +47,57 @@ def test_a_result_saved_just_before_the_end_is_not_used(tmp_path):
 ])
 def test_no_statement_without_two_comparable_results(tmp_path, fields):
     assert not _check(tmp_path, fields, "1000").checks
+
+
+# ── Slow drift: small changes that add up ────────────────────────────────────
+
+class _Saved:
+    """Results at *times* of a flow (and temperature) that approaches its final state as exp(-t / slow)."""
+    def __init__(self, times, slow, start=0.5, swing=0.0):
+        self.saved, self.slow, self.start, self.swing = [str(t) for t in times], slow, start, swing
+
+    def times(self):
+        return ["0", *self.saved]
+
+    def field(self, name, t):
+        off = self.start * math.exp(-float(t) / self.slow) + self.swing * (-1) ** self.saved.index(t)
+        x = np.linspace(0, 1, 50)
+        return _flow() * (1 + off * x[:, None]) if name == "U" else 300 + 50 * x + 50 * off * x ** 2
+
+
+@pytest.mark.parametrize("times", [(9600, 9800, 10000), (9000, 9900, 9944)])                # evenly saved, and stopped in between
+def test_the_change_to_come_is_estimated(times):
+    case = _Saved(times, slow=5000)
+    end, twice = case.field("U", str(times[-1])), 0.5 * math.exp(-2 * times[-1] / 5000)
+    later = _flow() * (1 + twice * np.linspace(0, 1, 50)[:, None])
+    really = np.sqrt(((later - end) ** 2).sum(1).mean() / (end ** 2).sum(1).mean())
+    assert estimate(case).ahead == pytest.approx(really, rel=0.02)
+
+
+def test_a_swing_around_a_fixed_state_is_not_a_drift():
+    assert estimate(_Saved((800, 900, 1000), slow=50, swing=0.002)).ahead < 1e-6
+
+
+@pytest.mark.parametrize("times", [(900, 1000), (900, 995, 1000), ()])                       # 995 is too close to the end
+def test_no_estimate_without_three_results(times):
+    assert estimate(_Saved(times, slow=500)) is None
+
+
+@pytest.mark.parametrize("slow, status", [(9000, "warn"), (3500, "pass"), (500, None)])
+def test_a_run_that_met_its_targets_but_drifts_is_not_trustworthy(tmp_path, slow, status):
+    r = Review(tmp_path)
+    r.add("Convergence", "pass", "Steady solution converged in 10000 iterations.")
+    _check_drift(r, _Saved((9600, 9800, 10000), slow), "10000", "buoyantSimpleFoam")
+    found = [c.status for c in r.checks if c.name == "Steady flow"]
+    assert found == ([status] if status else []) and r.verdict == ("questionable" if status == "warn" else "trustworthy")
+    assert set(r.facts["estimated_change_to_come"]) == {"velocity", "temperature"}
+    if status == "warn":
+        assert "drifts slowly" in r.checks[-1].message and "would still change by about" in r.checks[-1].message and "and the temperature by about" in r.checks[-1].message
+
+
+def test_one_steady_flow_line_only(tmp_path):
+    r, case = Review(tmp_path), _Saved((9600, 9800, 10000), slow=9000)
+    _check_settled(r, case, "10000")
+    assert r.checks[-1].status == "pass"                                                    # under 1 % per 100 iterations
+    _check_drift(r, case, "10000", "simpleFoam")
+    assert [(c.name, c.status) for c in r.checks] == [("Steady flow", "warn")]

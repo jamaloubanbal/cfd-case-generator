@@ -1,6 +1,7 @@
 """Continuing a finished or stopped run from its last saved result."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import live_run
-from app.agent import continue_from, shorten_run
+from app.agent import _lower_targets, continue_from, shorten_run
 from app.live_run import RunJob, Segment
 from app.review import review
 from app.ui.live_monitor import _frame
@@ -54,6 +55,17 @@ def test_in_parallel_every_core_must_have_saved_its_part(ran):
 def test_a_converged_run_is_not_continued(ran):
     (ran / "log.simpleFoam").write_text("SIMPLE solution converged in 200 iterations\nEnd\n")
     assert continue_from(ran) is None
+
+
+def test_a_converged_run_whose_flow_still_drifts_can_go_on(ran, monkeypatch):
+    (ran / "log.simpleFoam").write_text("SIMPLE solution converged in 200 iterations\nEnd\n")
+    monkeypatch.setattr("app.review.is_drifting", lambda *a: True)
+    assert continue_from(ran) == "200"
+    solution = ran / "system/fvSolution"
+    solution.write_text("SIMPLE\n{\n    residualControl\n    {\n        p    1e-5;\n        U    2e-05;\n    }\n}\n"
+                        "relaxationFactors { equations { U 0.7; } }\n")
+    _lower_targets(ran)
+    assert re.findall(r"[pU]\s+([\d.e-]+);", solution.read_text()) == ["1e-07", "2e-07", "0.7"]
 
 
 def test_the_steps_that_are_computed_again_are_not_drawn_twice(ran, tmp_path):
