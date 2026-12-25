@@ -123,13 +123,14 @@ flowchart LR
    systematic mistakes of real models.
 3. **Review.** The web app shows the analysis and runs physics checks: Reynolds and Mach
    regime, y⁺ of the generated (wall-graded) mesh, Courant number, mesh resolution. Inlet
-   speed, viscosity, flow model, mesh resolution and core count can be overridden.
+   speed, viscosity, flow model and mesh resolution can be overridden.
 4. **Generation.** Solver-specific generators in [`app/generators/`](../app/generators)
    compute derived quantities and render the templates in [`templates/`](../templates):
    turbulence inlet values, wall-graded block meshes (growth rate ≤ 1.2; the cylinder adds
    radial cells until the wall cell reaches the wall-function target), time steps from wave
    or Courant limits, run lengths long enough for vortex shedding, and the hierarchical
-   decomposition for parallel runs.
+   decomposition for parallel runs (an imported mesh can lie along any axis: the split with the
+   smallest cuts is used).
 5. **Run and repair.** The [run-and-fix agent](#run-and-fix-agent) runs the case and repairs
    it if it fails.
 
@@ -444,8 +445,9 @@ changes `endTime` is rejected too. Every attempt is logged with a diff in `agent
 
 **In the web app:** the page has four tabs: **Setup** (description, analysis, parameters,
 physics checks, case download), **Run**, **Results** and **Log analyser**. In **Run**, choose a
-quick check (about 60 iterations or 15 time steps) or a full run, and whether the LLM selected
-in the sidebar may fix what the rules cannot, then *Run case*. The run goes on in the
+quick check (about 60 iterations or 15 time steps) or a full run, the number of CPU cores (at most
+those of the computer that runs the app; also used for the downloaded case), and whether the LLM
+selected in the sidebar may fix what the rules cannot, then *Run case*. The run goes on in the
 background and the live monitor refreshes every 1.5 s:
 
 - status cards: trend (🟢 converging / stable, 🟡 stalled, 🔴 diverging), iteration or

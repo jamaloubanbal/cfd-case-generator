@@ -274,13 +274,21 @@ def plume_mesh(analysis: dict, char_len: float, refine: float = 1.0) -> dict:
             "_y1_actual": round(d, 8)}
 
 
-def _decomposition_split(n_cores: int) -> tuple[int, int, int]:
-    """Split *n_cores* into (nx, ny, 1) subdomains for hierarchical decomposition.
+def _decomposition_split(n_cores: int, bbox: tuple | None = None) -> tuple[int, int, int]:
+    """Split *n_cores* into (nx, ny, nz) subdomains for hierarchical decomposition.
 
-    Cases are 2-D (one cell in z), so z is never split.  The larger factor goes
-    to x because domains are longest in the streamwise direction.
+    The built-in cases are 2-D (one cell in z), so z is not split.  The larger factor
+    goes to x because domains are longest in the streamwise direction.  An imported mesh
+    (*bbox* = x0, x1, y0, y1, z0, z1) can lie along any axis: take the split with the
+    smallest total area of the cuts, where the cores exchange data (if equal, more along x).
     """
     n = max(1, int(n_cores))
+    if bbox:
+        lx, ly, lz = (max(b - a, 1e-30) for a, b in zip(bbox[::2], bbox[1::2]))
+        splits = [(i, j, n // i // j) for i in range(n, 0, -1) if n % i == 0
+                  for j in range(n // i, 0, -1) if (n // i) % j == 0]
+        # cut area / (lx ly lz); rounded, so that equal lengths really tie
+        return min(splits, key=lambda s: float(f"{(s[0] - 1) / lx + (s[1] - 1) / ly + (s[2] - 1) / lz:.6g}"))
     ny = max(d for d in range(1, int(math.isqrt(n)) + 1) if n % d == 0)
     return (n // ny, ny, 1)
 
@@ -587,7 +595,7 @@ class BaseCaseGenerator(ABC):
 
         self.write(output_dir, "system/decomposeParDict",
                    self.render("_shared/decomposeParDict",
-                               {**ctx, "decomp_n": _decomposition_split(int(ctx.get("n_cores", 1)))}))
+                               {**ctx, "decomp_n": _decomposition_split(ctx.get("n_cores", 1), ctx.get("mesh_bbox"))}))
 
         readme = self.render("_shared/README.md", ctx)
         self.write(output_dir, "README.md", readme)
@@ -744,6 +752,7 @@ class BaseCaseGenerator(ABC):
             "nuTilda_inlet":  f"{nuTilda_inlet:.6e}",
             "warnings":       list(analysis.get("warnings") or []),
             "n_cores":        int(analysis.get("n_cores") or 1),
+            "mesh_bbox":      analysis.get("_mesh_bbox") if geometry_type == "imported_mesh" else None,
             "wall_roughness": (float(analysis["wall_roughness"]) if analysis.get("wall_roughness")
                                and turb_model != "laminar" else None),
         }

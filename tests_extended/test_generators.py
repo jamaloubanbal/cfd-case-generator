@@ -687,6 +687,25 @@ class TestDecomposeParDict:
         assert split == expected
         assert split[0] * split[1] * split[2] == n
 
+    @pytest.mark.parametrize("n, bbox, expected", [
+        (6, (0, 1, 0, 0.1, 0, 5), (1, 1, 6)),      # a pipe along z
+        (6, (0, 5, 0, 0.1, 0, 1), (6, 1, 1)),      # one cell thick along y: never cut there
+        (6, (0, 1, 0, 1, 0, 0.2), (3, 2, 1)),      # equal lengths: more along x
+        (8, (0, 1, 0, 1, 0, 1), (2, 2, 2)), (7, (0, 1, 0, 3, 0, 1), (1, 7, 1)), (1, (0, 1, 0, 1, 0, 1), (1, 1, 1)),
+    ])
+    def test_an_imported_mesh_is_split_where_the_cuts_are_small(self, tmp_path, n, bbox, expected):
+        a = {**SIMPLE_FOAM_ANALYSIS, "n_cores": n, "geometry_type": "imported_mesh", "_mesh_bbox": bbox,
+             "_mesh_cells": 1000, "_mesh_dir": str(tmp_path / "mesh"), "_mesh_patches": [
+                 {"name": "inlet", "of_type": "patch", "role": "inlet", "normal": (0, 0, 1)},
+                 {"name": "outlet", "of_type": "patch", "role": "outlet"},
+                 {"name": "wall", "of_type": "wall", "role": "wall"}]}
+        (tmp_path / "mesh").mkdir()
+        (tmp_path / "mesh" / "boundary").write_text("".join(
+            f"\n    {p['name']}\n    {{\n        type patch;\n    }}\n" for p in a["_mesh_patches"]))
+        SimpleFoamGenerator().generate(a, tmp_path / "case")
+        content = (tmp_path / "case" / "system" / "decomposeParDict").read_text()
+        assert "n           (%d %d %d);" % expected in content
+
     def test_decomposepardict_no_jinja_placeholders(self, tmp_path):
         parallel_analysis = {**SIMPLE_FOAM_ANALYSIS, "n_cores": 4}
         case_dir = tmp_path / "case"

@@ -124,6 +124,35 @@ def test_mesh_editor_override_reaches_generated_case():
     assert "(130 " in bmd
 
 
+@pytest.mark.parametrize("openfoam", [True, False])
+def test_the_cores_are_chosen_in_the_run_tab(monkeypatch, openfoam):
+    """They reach the case, stay for the next one, and more than the computer has cannot be run (mpirun refuses)."""
+    monkeypatch.setattr("app.ui.run_panel.openfoam_available", lambda: openfoam)
+    monkeypatch.setattr("app.ui.run_panel.physical_cores", lambda: 4)
+
+    def run_button():
+        return next((b for b in at.button if b.key == "btn_run_case"), None)
+
+    at = _app()
+    at.session_state["analysis"] = copy.deepcopy(SIMPLE_FOAM_ANALYSIS)
+    at.run()
+    assert at.number_input(key="run_cores").value == 1 and "pe_n_cores" not in {w.key for w in at.number_input}
+    at.number_input(key="run_cores").set_value(4).run()
+    assert (run_button() is not None) == openfoam and not (openfoam and run_button().disabled)
+    next(b for b in at.button if b.key == "btn_generate").click().run()
+    _no_exceptions(at)
+    zf = zipfile.ZipFile(io.BytesIO(at.session_state["zip_bytes"]))
+    assert "numberOfSubdomains  4;" in zf.read(next(n for n in zf.namelist() if n.endswith("decomposeParDict"))).decode()
+    at.number_input(key="run_cores").set_value(5).run()
+    assert any("the computer that runs the app has 4" in w.value for w in at.warning) and not (openfoam and not run_button().disabled)
+    at.session_state["analysis"] = None
+    at.run()
+    at.session_state["analysis"] = copy.deepcopy(CYLINDER_ANALYSIS)
+    at.run()
+    _no_exceptions(at)
+    assert at.number_input(key="run_cores").value == 5
+
+
 def test_multiblock_geometry_offers_refinement_not_nx():
     at = _app()
     at.session_state["analysis"] = copy.deepcopy(CYLINDER_ANALYSIS)

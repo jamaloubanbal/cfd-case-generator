@@ -21,7 +21,6 @@ _OVERRIDE_KEYS = {
     "pe_domain_x": "domain_x",
     "pe_domain_y": "domain_y",
     "pe_mesh_refinement": "mesh_refinement",
-    "pe_n_cores": "n_cores",
     "pe_snappy_refine_min": "snappy_refine_min",
     "pe_snappy_refine_max": "snappy_refine_max",
     "pe_snappy_feature_level": "snappy_feature_level",
@@ -113,20 +112,6 @@ def render_parameter_editor(analysis: dict) -> dict:
             _snappy_inputs(defs)
         else:
             _mesh_inputs(defs)
-
-        st.markdown("**Parallel**")
-        p1, p2 = st.columns([1, 3])
-        with p1:
-            _number(st, "CPU cores", 1, 256, step=1,
-                            value=int(defs.get("n_cores", 1)), key=_k("pe_n_cores"),
-                            help="1 = serial. >1 = MPI run: decomposePar → mpirun → reconstructPar.")
-        with p2:
-            n = int(st.session_state.get(_k("pe_n_cores"), 1))
-            if n > 1:
-                st.info(f"Allrun will run: `decomposePar` → `mpirun -np {n} {solver} -parallel` "
-                        "→ `reconstructPar`", icon="⚙️")
-            else:
-                st.caption("Serial: `blockMesh` → solver")
 
     overrides = {out: st.session_state[_k(key)] for key, out in _OVERRIDE_KEYS.items()
                  if _k(key) in st.session_state}

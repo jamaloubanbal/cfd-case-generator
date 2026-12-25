@@ -18,7 +18,11 @@ numberOfSubdomains  {{ n_cores }};
 
 // "hierarchical" is built into every OpenFOAM installation, whereas "scotch"
 // needs the optional libscotch (absent from e.g. the Debian/Ubuntu package).
+{% if geometry_type == "imported_mesh" %}
+// The split keeps the cuts between the {{ n_cores }} subdomains small.
+{% else %}
 // The {{ n_cores }} subdomains are split along x first (the streamwise direction).
+{% endif %}
 method          hierarchical;
 
 coeffs

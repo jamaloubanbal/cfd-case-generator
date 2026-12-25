@@ -9,6 +9,23 @@ from pathlib import Path
 from app.naming import is_inlet_name
 
 
+def physical_cores() -> int:
+    """CPU cores this process may use: what mpirun accepts, without hyper-threads."""
+    try:
+        cpus = os.sched_getaffinity(0)
+        cores = {tuple((Path(f"/sys/devices/system/cpu/cpu{c}/topology") / f).read_text().strip()
+                       for f in ("physical_package_id", "core_id")) for c in cpus}
+        n = len(cores)
+    except (AttributeError, OSError):            # not Linux, or no topology
+        n = os.cpu_count() or 1
+    try:                                         # a container can be limited to fewer
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        n = min(n, max(1, int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    return n
+
+
 def write_file(path: Path, content: str) -> None:
     """Write *content* to *path*, creating parent directories as needed."""
     path.parent.mkdir(parents=True, exist_ok=True)

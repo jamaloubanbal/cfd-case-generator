@@ -13,7 +13,7 @@ from app.agent import RUN_TIMEOUT, shorten_run
 from app import live_run
 from app.live_run import RunJob
 from app.ui.live_monitor import _TIMEOUT_TEXT, render_job
-from app.utils import zip_directory
+from app.utils import physical_cores, zip_directory
 
 JOB = "run_job"
 
@@ -70,6 +70,7 @@ def render_run_tab(working: dict | None) -> None:
                     "terminal where OpenFOAM is sourced:\n\n"
                     "```bash\nsource /usr/share/openfoam/etc/bashrc 2>/dev/null\n"
                     "streamlit run app/main.py\n```", icon="ℹ️")
+            _cores_input(st.columns([1, 2])[0])
         elif code == "code_saturne" and _saturne_exe() is None:
             st.info("code_saturne was not found: set CODE_SATURNE to its bin/code_saturne.", icon="ℹ️")
         else:
@@ -85,17 +86,41 @@ def _saturne_exe():
     return saturne.find_executable()
 
 
+def chosen_cores() -> int:
+    """CPU cores chosen in the Run tab; kept for the next case, as they depend on the computer."""
+    return int(st.session_state.get("run_cores", st.session_state.get("last_cores", 1)))
+
+
+def _cores_input(where) -> bool:
+    """The CPU cores box. False: the computer has fewer cores, so mpirun would refuse to start."""
+    have = physical_cores()
+    if "run_cores" not in st.session_state:
+        st.session_state["run_cores"] = chosen_cores()
+    n = where.number_input("CPU cores", 1, 256, step=1, key="run_cores",
+                           help="More cores make a large mesh faster; the results stay the same up to small "
+                                "numerical differences. Also used for the case you download in the Setup tab.")
+    st.session_state["last_cores"] = n           # a widget that is not drawn loses its value
+    where.caption(f"The computer that runs the app has {have} core{'s' * (have > 1)}."
+                  + (f" The mesh is split in {n} parts, joined again at the end." if 1 < n <= have else ""))
+    if n > have:
+        st.warning(f"**{n} cores chosen, but the computer that runs the app has {have}.** Choose {have} or fewer to run here. "
+                   "The case you download in the Setup tab can use more, on a larger computer.", icon="⚠️")
+    return n <= have
+
+
 def _controls(working: dict, code: str, running: bool) -> None:
     from app.ui.case_output import _saturne_unsupported
+    enough_cores = True
     if code == "openfoam":
         st.caption("Generates the case and runs it; the residuals update live. If the run fails, the "
                    "repair agent diagnoses the failure from the logs and fixes it (rules first, then the "
                    "LLM), and the chart marks each restart.")
-        c1, c2 = st.columns(2)
+        c1, c2, c3 = st.columns([2, 1, 2], gap="medium")
         quick = c1.radio("Run length", ["Quick check (≈60 iterations / 15 time steps)", "Full run"],
                          key="run_length", help="A full run can take minutes to hours.").startswith("Quick")
         backend = st.session_state.get("backend", "claude")
-        use_llm = c2.checkbox(f"Let the LLM fix what the rules cannot ({backend})", value=True,
+        enough_cores = _cores_input(c2)
+        use_llm = c3.checkbox(f"Let the LLM fix what the rules cannot ({backend})", value=True,
                               key="run_use_llm", help="Uses the backend and model selected in the sidebar.")
     else:
         st.caption("Generates the code_saturne study and runs it; the residuals update live. Steady runs "
@@ -111,7 +136,7 @@ def _controls(working: dict, code: str, running: bool) -> None:
                    + "; ".join(u.split(":**")[0].strip("*") for u in mismatch).lower() + ".", icon="⚠️")
         if not st.checkbox("Run it anyway", key="run_anyway"):
             unsupported = "mismatch"
-    if st.button("▶ Run case", type="primary", key="btn_run_case", disabled=running or bool(unsupported),
+    if st.button("▶ Run case", type="primary", key="btn_run_case", disabled=running or bool(unsupported) or not enough_cores,
                  help="A run is in progress." if running else None):
         _start(working, code, quick, backend if use_llm else None)
         st.rerun()
