@@ -1,0 +1,125 @@
+"""Values along a line through a mesh, and the field explorer of the Results tab."""
+
+import copy
+import io
+import shutil
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from app.postprocess.line import profile
+from tests_extended.test_cut import ROOT, _duct, _u_bend
+from tests.fixtures import SIMPLE_FOAM_ANALYSIS
+
+
+def _with(case, field):
+    """Give *case* the field *field(x, y, z)*, also on its boundaries."""
+    case.field = lambda name, time: field(*case.centroids.T)
+    case.patch_field = lambda name, time, patch: field(*case.face_geometry[0][case.patch_faces(patch)].T)
+    return case
+
+
+def _box(n, size=(4., 1., 1.)):
+    return _duct(lambda s, a, b: (size[0] * s, size[1] * a, size[2] * b), n)
+
+
+def test_face_and_cell_geometry_is_exact():
+    case = _duct(lambda s, a, b: (4 * s, a * (1 + s), b), (6, 3, 4))            # a duct that widens
+    n, w = len(case.neighbour), np.zeros((case.n_cells, 3))
+    np.add.at(w, case.owner, case.face_geometry[1])
+    np.add.at(w, case.neighbour, -case.face_geometry[1][:n])
+    assert np.abs(w).max() < 1e-12                                             # every cell is closed
+    assert np.allclose(case.face_geometry[1], case.face_areas)
+    case = _duct(lambda s, a, b: (s, a * (1 + s), b), (1, 1, 1))                 # centroid of a trapezium
+    assert case.centroids[0] == pytest.approx([5 / 9, 7 / 9, 1 / 2])
+
+
+def test_a_linear_field_is_exact_and_a_parabola_nearly():
+    a, b = np.array([.3, .11, .2]), np.array([3.7, .83, .9])                     # a slanted line
+    p = profile(_with(_box((12, 8, 7)), lambda x, y, z: 3 * x - 2 * y + 5 * z), "T", "1", a, b)
+    assert p.values == pytest.approx(p.points @ [3, -2, 5]) and p.outside == 0
+    assert np.all(np.diff(p.distance) > 0) and np.allclose(p.points, a + p.distance[:, None] * (b - a) / np.linalg.norm(b - a))
+    p = profile(_with(_box((3, 20, 3)), lambda x, y, z: 4 * y * (1 - y)), "T", "1", (2.1, 0, .4), (2.1, 1, .4))
+    y = p.points[:, 1]
+    assert len(y) == 22 and y[[0, -1]] == pytest.approx([0, 1]) and p.values[[0, -1]] == pytest.approx([0, 0])
+    assert np.abs(p.values - 4 * y * (1 - y)).max() < 1e-12                      # at the cell centres: their own values
+
+
+def test_a_line_between_cells_and_one_on_a_wall():
+    case = _with(_box((5, 4, 4)), lambda x, y, z: np.column_stack([y, 0 * y, x]))
+    for at in (.5, 0., 1.):                                                    # on faces of the mesh: no point twice
+        p = profile(case, "U", "1", (0, at, at), (4, at, at))
+        assert len(p.distance) == 5 + 2 and p.outside == pytest.approx(0) and p.values.shape == (7, 3)
+        assert p.values[1:-1, 0] == pytest.approx(at) and p.values[:, 2] == pytest.approx(p.points[:, 0])
+
+
+def test_the_part_outside_the_mesh_has_no_value():
+    case = _with(_duct(_u_bend, (60, 4, 5)), lambda x, y, z: 1 + 0 * x)
+    p = profile(case, "T", "1", (.5, .4, -5), (.5, .4, 5))                       # through both legs of the bend
+    gap = np.isnan(p.values)
+    assert gap.sum() == 1 and p.outside == pytest.approx(1 - 2 * (np.sqrt(16 - .25) - np.sqrt(9 - .25)) / 10, abs=2e-3)
+    assert np.all(p.values[~gap] == 1) and abs(p.points[gap][0, 2]) < .01
+    with pytest.raises(ValueError, match="does not cross"):
+        profile(case, "T", "1", (0, .5, 0), (1, .5, 0))
+    with pytest.raises(ValueError, match="same point"):
+        profile(case, "T", "1", (0, .5, 3.5), (0, .5, 3.5))
+
+
+@pytest.mark.parametrize("dimensions, unit", [("0 1 -1 0 0 0 0", "m/s"), ("0 2 -2 0 0 0 0", "m²/s²"), ("1 -1 -2 0 0 0 0", "Pa"),
+                                              ("0 0 0 1 0 0 0", "K"), ("0 0 -1 0 0 0 0", "1/s"), ("0 0 0 0 0 0 0", ""),
+                                              ("1 -3 0 0 0 0 0", "kg/m³"), ("", "")])
+def test_units(dimensions, unit):
+    from app.ui.explore import _unit
+    assert _unit(dimensions) == unit
+
+
+@pytest.mark.openfoam
+@pytest.mark.skipif(not shutil.which("ideasUnvToFoam"), reason="OpenFOAM not sourced")
+def test_the_results_tab_draws_another_plane_and_a_profile(tmp_path):
+    from streamlit.testing.v1 import AppTest
+    from app.agent import shorten_run
+    from app.generators import GENERATORS
+    from app.live_run import RunJob
+    from app.mesh_import import apply_roles, attach, import_unv
+    mesh = import_unv(ROOT / "examples/meshes/l_duct.unv")
+    a = attach(copy.deepcopy(SIMPLE_FOAM_ANALYSIS), mesh, apply_roles(mesh, {"Entree": "inlet", "Sortie": "outlet", "Parois": "wall"}))
+    case = tmp_path / "case"
+    GENERATORS["simpleFoam"]().generate(a, case)
+    shorten_run(case)
+    RunJob(case, tmp_path / "work").start()._thread.join(300)
+
+    def box(kind, label):
+        return next(w for w in getattr(at, kind) if w.label.startswith(label))
+
+    def csv():
+        from app.postprocess import FoamCase
+        c = FoamCase(case)
+        ends = [[box("number_input", f"{e} {x}").value for x in "xyz"] for e in ("Start", "End")]
+        return ends, profile(c, "U", c.latest_time(), *ends)
+
+    at = AppTest.from_string(f"from pathlib import Path\nfrom app.ui.explore import render_fields\nrender_fields(Path({str(case)!r}))",
+                             default_timeout=60).run()
+    assert not at.exception and "at z = 10 cm" in at.caption[0].value
+    box("checkbox", "Draw a profile").check().run()
+    ends, line = csv()
+    assert not at.exception and not at.warning and ends[0][2] == ends[1][2] == .1
+    inside = line.values[~np.isnan(line.values[:, 0])]
+    assert np.linalg.norm(inside[[0, -1]], axis=1) == pytest.approx([0, 0])      # the walls
+    box("number_input", "End y").set_value(.05).run()
+    box("selectbox", "Plane across").select(1).run()
+    assert not at.exception and "at y = " in at.caption[0].value and box("number_input", "End y").value == .05
+    box("selectbox", "Field").select("Pressure p").run()
+    assert not at.exception and any("divided by the density" in c.value for c in at.caption)
+    box("number_input", "Start x").set_value(9.).run()
+    box("number_input", "End x").set_value(9.).run()
+    assert not at.exception and any("does not cross the mesh" in w.value for w in at.warning)
+
+
+def test_the_csv_file_holds_the_whole_vector():
+    from app.ui.explore import _csv
+    case = _with(_box((5, 4, 4)), lambda x, y, z: np.column_stack([3 * y, 4 * y, 0 * x]))
+    p = profile(case, "U", "1", (2.1, 0, .4), (2.1, 1, .4))
+    table = pd.read_csv(io.StringIO(_csv(p, "U", "m/s")))
+    assert list(table) == ["distance [m]", "x [m]", "y [m]", "z [m]", "Ux [m/s]", "Uy [m/s]", "Uz [m/s]", "|U| [m/s]"]
+    assert table["|U| [m/s]"].to_numpy() == pytest.approx(5 * table["y [m]"].to_numpy()) and len(table) == 6

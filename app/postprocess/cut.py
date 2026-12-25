@@ -70,20 +70,21 @@ def _choose(case: FoamCase, openings: list[str]) -> tuple[int, float]:
     return best[1], best[2]
 
 
-def cut(case: FoamCase, openings: list[str] | None = None) -> Cut:
+def cut(case: FoamCase, openings: list[str] | None = None, at: tuple[int, float] | None = None) -> Cut:
     """Cut the mesh of *case*.  *openings*: its inlets and outlets (default: every boundary that is
-    neither a wall nor a side without flow)."""
-    if openings is None:
-        openings = [n for n, b in case.boundary.items() if b["type"] not in _CLOSED]
-    k, position = _choose(case, [n for n in openings if case.boundary[n]["nFaces"]])
+    neither a wall nor a side without flow).  *at*: the plane to use instead, (0, 1, 2 for x, y, z; its position)."""
+    if at is not None:
+        k, position = at
+    else:
+        if openings is None:
+            openings = [n for n, b in case.boundary.items() if b["type"] not in _CLOSED]
+        k, position = _choose(case, [n for n in openings if case.boundary[n]["nFaces"]])
     # a symmetric mesh has points exactly on its middle plane: step aside by a hair, into the cells next to it
-    d = case.points[:, k] - (position + 1.2345e-5 * np.ptp(case.points[:, k]))
-    size = np.fromiter(map(len, case.faces), int, len(case.faces))
-    a = np.concatenate(case.faces)
-    first = np.concatenate([[0], np.cumsum(size)[:-1]])
-    b = np.empty_like(a)                                          # the next corner of the same face
-    b[:-1] = a[1:]
-    b[first + size - 1] = a[first]
+    c = case.points[:, k]
+    hair = 1.2345e-5 * np.ptp(c)
+    d = c - (position + (hair if position + hair < c.max() else -hair))
+    a, b, first = case.corners
+    size = np.diff(np.append(first, len(a)))
     e = np.nonzero((d[a] > 0) != (d[b] > 0))[0]                   # edges that cross the plane: two per crossed face
     t = d[a[e]] / (d[a[e]] - d[b[e]])
     axes = list({0: (1, 2), 1: (0, 2), 2: (0, 1)}[k])

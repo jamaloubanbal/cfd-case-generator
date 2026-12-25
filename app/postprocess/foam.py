@@ -171,6 +171,48 @@ class FoamCase:
         pts = self.points
         return np.array([pts[list(s)].mean(axis=0) for s in cell_pts])
 
+    @cached_property
+    def corners(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The corners of all faces in one array: (corners, the next corner of the same face, first index per face)."""
+        size = np.fromiter(map(len, self.faces), int, len(self.faces))
+        a = np.concatenate(self.faces)
+        first = np.concatenate([[0], np.cumsum(size)[:-1]])
+        b = np.empty_like(a)
+        b[:-1] = a[1:]
+        b[first + size - 1] = a[first]
+        return a, b, first
+
+    @cached_property
+    def face_geometry(self) -> tuple[np.ndarray, np.ndarray]:
+        """(centroids, area vectors out of the owner) of all faces, as OpenFOAM computes them; fast on large meshes."""
+        a, b, first = self.corners
+        size = np.diff(np.append(first, len(a)))
+        pts = self.points
+        middle = np.add.reduceat(pts[a], first) / size[:, None]
+        m = np.repeat(middle, size, axis=0)
+        tri = 0.5 * np.cross(pts[a] - m, pts[b] - m)
+        area = np.add.reduceat(tri, first)
+        w = np.linalg.norm(tri, axis=1)
+        total = np.add.reduceat(w, first)
+        centre = np.add.reduceat(w[:, None] * (pts[a] + pts[b] + m) / 3, first)
+        return np.where(total[:, None] > 0, centre / np.maximum(total, 1e-300)[:, None], middle), area
+
+    @cached_property
+    def centroids(self) -> np.ndarray:
+        """Cell centroids (volume-weighted), fast on large meshes."""
+        fc, area = self.face_geometry
+        nb = len(self.neighbour)
+        cell = np.concatenate([self.owner, self.neighbour])
+        fc = np.concatenate([fc, fc[:nb]])
+        area = np.concatenate([area, -area[:nb]])
+
+        def total(x):
+            return np.column_stack([np.bincount(cell, x[:, i], self.n_cells) for i in range(3)])
+
+        middle = total(fc) / np.bincount(cell, minlength=self.n_cells)[:, None]
+        volume = ((fc - middle[cell]) * area).sum(1)
+        return total(volume[:, None] * (0.75 * fc + 0.25 * middle[cell])) / np.bincount(cell, volume, self.n_cells)[:, None]
+
     def patch_faces(self, patch: str) -> slice:
         b = self.boundary[patch]
         return slice(b["startFace"], b["startFace"] + b["nFaces"])

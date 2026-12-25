@@ -12,6 +12,7 @@ import streamlit as st
 from app.agent import RUN_TIMEOUT, shorten_run
 from app import live_run
 from app.live_run import RunJob
+from app.ui.explore import render_fields
 from app.ui.live_monitor import _TIMEOUT_TEXT, render_job
 from app.utils import physical_cores, zip_directory
 
@@ -220,7 +221,7 @@ def _openfoam_results(job: RunJob) -> None:
     if job.status in ("success", "stopped", "timeout"):
         with st.spinner("Reading the results (a few seconds on large meshes)…"):
             _show_review(case_dir, job.quick or job.status != "success")
-            _show_field(case_dir)
+            render_fields(case_dir)
     st.download_button("Download the case as run (zip)", data=zip_directory(case_dir),
                        file_name=f"{case_dir.name}_run.zip", mime="application/zip", key="btn_download_run")
 
@@ -266,39 +267,3 @@ def _show_review(case_dir: Path, quick: bool, review_fn=None) -> None:
         st.info(rev.explanation["summary"])
         for s in rev.explanation["suggestions"]:
             st.markdown(f"- {s}")
-
-
-def _show_field(case_dir: Path) -> None:
-    """Velocity magnitude of the latest result, drawn cell by cell (3-D: on a plane cut)."""
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        import numpy as np
-
-        from app.postprocess import FoamCase
-        from app.postprocess.cut import cut
-        from app.postprocess.render import front_polygons, plot_cells
-
-        case = FoamCase(case_dir)
-        t = case.latest_time()
-        U = case.field("U", t)
-        try:
-            plane, mesh = None, front_polygons(case)
-        except ValueError:                        # 3-D
-            plane = cut(case)
-            mesh = plane.polygons, plane.cells
-        w, h = np.ptp(np.vstack(mesh[0]), axis=0)
-        fig, ax = plt.subplots(figsize=(9, 3.6 if plane is None else min(max(9 * h / w, 3.6), 6)))
-        plot_cells(ax, case, np.linalg.norm(U, axis=1), cmap="viridis", label="|U| [m/s]", mesh=mesh)
-        ax.set_title(f"Velocity magnitude at t = {float(t):g}", fontsize=10)
-        right, up = plane.axes if plane else (0, 1)
-        ax.set_xlabel(f"{'xyz'[right]} [m]")
-        ax.set_ylabel(f"{'xyz'[up]} [m]")
-        fig.tight_layout()
-        st.pyplot(fig)
-        plt.close(fig)
-        if plane:
-            st.caption(plane.text)
-    except Exception as exc:                      # no result written, or missing matplotlib
-        st.caption(f"Field picture not available for this case ({type(exc).__name__}).")

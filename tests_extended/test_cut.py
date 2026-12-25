@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from app.geometry_view import Boundary, _ends, _imported, png
+from app.postprocess import FoamCase
 from app.postprocess.cut import cut, flat_axis
 from tests.fixtures import SIMPLE_FOAM_ANALYSIS
 
@@ -38,9 +39,13 @@ def _duct(shape, n=(12, 4, 4)):
         boundary[name] = {"type": "wall" if name == "walls" else "patch", "startFace": len(faces), "nFaces": len(group)}
         faces += [f for f, _ in group]
         owner += [o for _, o in group]
-    return SimpleNamespace(points=points, faces=faces, owner=np.array(owner), neighbour=np.array([h for _, _, h in inner]),
-                           boundary=boundary, n_cells=cid.size,
-                           patch_faces=lambda p: slice(boundary[p]["startFace"], boundary[p]["startFace"] + boundary[p]["nFaces"]))
+    middle = {c: np.array([shape(*((np.array(i) + .5) / n))]) for i, c in np.ndenumerate(cid)}      # face normals point out of the owner
+    faces = [f if np.cross(points[f[2]] - points[f[0]], points[f[3]] - points[f[1]]) @ (points[f].mean(0) - middle[o][0]) > 0
+             else f[::-1] for f, o in zip(faces, owner)]
+    case = FoamCase(".")                                          # nothing is read: the mesh is given here
+    case.__dict__.update(points=points, faces=faces, owner=np.array(owner), neighbour=np.array([h for _, _, h in inner], dtype=int),
+                         boundary=boundary, n_cells=cid.size)
+    return case
 
 
 def _u_bend(s, a, b):                                         # half a turn in the x-z plane, radius 3 to 4, 1 m wide
@@ -178,7 +183,7 @@ def test_the_flow_of_a_parallel_run_shows_before_its_parts_are_joined(tmp_path):
 def _results_picture(case_dir):
     """(pictures, caption) that the Results tab shows for a finished case."""
     from streamlit.testing.v1 import AppTest
-    at = AppTest.from_string(f"from pathlib import Path\nfrom app.ui.run_panel import _show_field\n_show_field(Path({str(case_dir)!r}))",
+    at = AppTest.from_string(f"from pathlib import Path\nfrom app.ui.explore import render_fields\nrender_fields(Path({str(case_dir)!r}))",
                              default_timeout=60).run()
     assert not at.exception
     return len([e for e in at.main if e.type in ("imgs", "image", "image_list")]), at.caption[0].value

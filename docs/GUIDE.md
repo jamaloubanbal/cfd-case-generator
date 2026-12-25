@@ -470,10 +470,25 @@ background and the live monitor refreshes every 1.5 s:
 The trend comes from a straight-line fit of the log of the largest residual over the last
 fifth of the steps (`app/live_run.py`, `assess`); a converging steady run also gets an
 estimate of the iterations left to 10⁻⁴. When the run ends, **Results** shows the agent report
-with diffs, the result review, the velocity field (3-D: on the same cut) and a download of the case as run. Running
+with diffs, the result review, the fields and a download of the case as run. Running
 needs the app to be started from a terminal where OpenFOAM is sourced. code_saturne writes its
 log every few steps (`listing_printing_frequency`) so the monitor can follow it; its
 `residuals.csv` is only written at the end.
+
+**Looking at the fields** (Results tab, OpenFOAM cases). Everything is read from the saved results, so
+nothing has to be run again:
+
+- choose the field (speed, velocity components, pressure, turbulence, temperature…) and the saved time;
+- on a 3-D mesh, choose the plane: across x, y or z, and its position. It starts on the plane through the
+  inlets and outlets. Slanted planes are not available;
+- *Draw a profile* gives the values along a straight line between two points, as a curve and a CSV file
+  (for a velocity, the file holds all its components). There is one point in each cell the line crosses,
+  so its detail is that of the mesh: the value there is the cell's value corrected with its gradient. Where the line
+  meets a wall or an opening, the boundary value is added; with wall functions, the speed therefore drops from the first
+  cell to zero in one step. Parts of the line outside the mesh are left out, and the page says how much.
+
+On the laminar benchmarks below, 80 % of the way along, profiles drawn this way are within 0.1 % (channel) and
+0.2 % (pipe) of the maximum speed of the exact parabola.
 
 **From the command line:**
 
