@@ -182,6 +182,8 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
     if char_len is None:
         notes.append(f"Characteristic length {a.get('characteristic_length')!r} is invalid — using 1 m.")
         char_len = 1.0
+    if own_geometry:
+        char_len = _own_length(char_len, description, notes)
     a["characteristic_length"] = char_len
 
     char_vel = _in_range(a.get("characteristic_velocity"), 0.0, _SPEED_MAX)
@@ -990,6 +992,35 @@ def stated_diameter(description: str | None) -> float | None:
     if not found or found[0] <= 0 or any(not math.isclose(d, found[0], rel_tol=1e-6) for d in found):
         return None
     return found[0]
+
+
+_STEP_HEIGHT = (                                        # "step 2 cm high", "step height H = 2 cm", "2 cm high step"
+    re.compile(r"(?<!time )\bstep,? (?:(?:is|of|that|which|with|a|height) ){0,4}" + _SIZE + r"[ -](?:high|tall|(?:in )?height)\b", re.I),
+    re.compile(r"\bstep(?:'s)? height(?: ?\(?[HhSs]\)?)? ?(?:of|=|:|is|≈)? ?" + _SIZE, re.I),
+    re.compile(r"(?<!time )\bstep (?:of|with a) height (?:of )?" + _SIZE, re.I),
+    re.compile(_SIZE + r"[ -](?:high|tall) (?:(?:backward|forward)[ -]facing )?step\b", re.I))
+_ROUND_DUCT = re.compile(r"\b(?:pipe|pipeline|tube|elbow)s?\b", re.I)
+
+
+def stated_step_height(description: str | None) -> float | None:
+    """The height [m] of a step written in the description; None without one or with several."""
+    found = [float(m.group(1).lower().replace(",", ".")) * _SIZE_UNITS[m.group(2).lower()]
+             for pattern in _STEP_HEIGHT for m in pattern.finditer(description or "")]
+    return found[0] if found and found[0] > 0 and all(math.isclose(h, found[0], rel_tol=1e-6) for h in found) else None
+
+
+def _own_length(length: float, description: str | None, notes: list[str]) -> float:
+    """Own mesh or STL file: the length behind Re is the step height or pipe diameter that the description gives.
+
+    A model once took the square root of the inlet area of a mesh one cell thick: Re came out 2.5 times too large,
+    and a Reynolds number stated in the description would have changed the inlet speed by as much."""
+    step = stated_step_height(description)
+    want = step or (stated_diameter(description) if _ROUND_DUCT.search(description or "") else None)
+    if not want or math.isclose(length, want, rel_tol=0.01) or re.search(r"\bRe\w*\b[^.]{0,40}\bbased on\b", description or "", re.I) \
+            and not (step and re.search(r"\bbased on (?:the |its )?step\b", description or "", re.I)):
+        return length
+    notes.append(f"Reynolds number on the {'step height' if step else 'pipe diameter'}, {want:g} m (the model used a length of {length:g} m).")
+    return want
 
 
 def _diameter(a: dict, description: str | None, notes: list[str]) -> None:

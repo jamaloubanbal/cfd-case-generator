@@ -25,14 +25,28 @@ from app.postprocess import FoamCase
 
 def mesh_hint(mesh: "ImportedMesh") -> str:
     """Analysis hint with the mesh's dimensions, so the LLM picks a sensible length scale."""
+    from app.postprocess.cut import flat_axis
     x0, x1, y0, y1, z0, z1 = mesh.bbox
+    try:
+        k = flat_axis(FoamCase(mesh.poly_mesh.parent.parent))
+    except FileNotFoundError:                         # a hint only: its absence must not stop the analysis
+        k = None
+    if k is None:
+        length = ("the diameter of a round pipe, the hydraulic diameter of any other inlet (≈ square root of the inlet area "
+                  "for a square duct)")
+    else:                                             # its thickness is arbitrary, and so is every area that includes it
+        thickness = mesh.bbox[2 * k + 1] - mesh.bbox[2 * k]
+        heights = ", ".join(f"'{p.name}' {p.area / thickness:.4g} m" for p in mesh.patches
+                            if abs(p.normal[k]) < 0.5 < np.linalg.norm(p.normal))      # (not both flat sides in one group)
+        length = (f"the size the user names (such as a step height or a body's diameter), otherwise the height of the inlet. "
+                  f"The mesh is one cell thick along {'xyz'[k]}, so the case is 2-D: do not use its thickness or an area. "
+                  f"Lengths of the groups in the 2-D plane: {heights}. So: the height of the inlet")
     groups = "; ".join(f"'{p.name}' area {p.area:.4g} m² facing ({p.normal[0]:.2f}, {p.normal[1]:.2f}, "
                        f"{p.normal[2]:.2f})" for p in mesh.patches)
-    return (f"\n\n[Note: the user supplies their own 3-D mesh (made in SALOME), {mesh.n_cells} cells, "
+    return (f"\n\n[Note: the user supplies their own mesh (made in SALOME), {mesh.n_cells} cells, "
             f"extent {x1 - x0:.4g} × {y1 - y0:.4g} × {z1 - z0:.4g} m. Boundary groups: {groups}. "
             "Choose the solver, fluid, flow model and inlet speed. Use as characteristic_length the "
-            "hydraulic diameter of the inlet for internal flow (≈ square root of the inlet area for a "
-            "square duct) or the body size for external flow, not the domain length. Name the inlet "
+            f"following: {length} for internal flow, or the body size for external flow, not the domain length. Name the inlet "
             "boundary condition 'inlet' and the outlet 'outlet'. Set geometry_type to 'channel' (the "
             "geometry comes from the mesh).]")
 

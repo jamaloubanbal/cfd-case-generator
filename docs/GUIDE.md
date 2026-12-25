@@ -100,6 +100,8 @@ flowchart LR
    - inlet velocities that do not point into the domain
    - an inlet speed that is zero or missing: the speed of the description is used, else the AI's
      characteristic velocity, and the app says so; without any, the analysis is refused
+   - with your own mesh or STL file, the length behind the Reynolds number: the step height or the pipe
+     diameter of the description, not the AI's guess
    - wall roughness (turbulent flow): a sand-grain height or relative roughness written in the
      description, or a named material (commercial steel, cast iron, concrete…), sets k_s for
      rough wall functions (nutkRoughWallFunction); the wall cells are kept taller than it
