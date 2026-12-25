@@ -61,6 +61,6 @@ def test_otherwise_the_length_of_the_model_stays(text, own):
 def test_the_model_is_told_the_height_of_a_flat_mesh(monkeypatch, points, words):
     monkeypatch.setattr("app.mesh_import.FoamCase", lambda path: SimpleNamespace(points=np.array(points, float)))
     mesh = SimpleNamespace(poly_mesh=Path("a/b/c"), n_cells=4, bbox=(0, 1, 0, .01, 0, .1), patches=[
-        SimpleNamespace(name="In", area=.001, normal=(-1, 0, 0)), SimpleNamespace(name="Sides", area=.2, normal=(0, 0, 0))])
+        SimpleNamespace(name="In", area=.001, normal=(-1, 0, 0), slice_side=False), SimpleNamespace(name="Sides", area=.2, normal=(0, 0, 0), slice_side=False)])
     hint = mesh_hint(mesh)
     assert words in hint and ("'In' 0.1 m" in hint) == ("thick" in words) and "'Sides' 2" not in hint

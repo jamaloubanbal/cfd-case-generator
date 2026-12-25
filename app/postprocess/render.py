@@ -13,6 +13,18 @@ import numpy as np
 from .foam import FoamCase
 
 
+def _around_x(case: FoamCase, sides: list[str]) -> bool:
+    """Whether the sides of a slice meet on the x axis, with the slice around the x-y plane."""
+    for name in sides:
+        s = case.patch_faces(name)
+        n = case.face_areas[s] / np.linalg.norm(case.face_areas[s], axis=1, keepdims=True)
+        size = np.ptp(case.points, axis=0).max()
+        if np.abs(n[:, 0]).max() > 1e-4 or np.abs(n[:, 2]).min() < 0.9 \
+                or np.abs((case.face_centres[s] * n).sum(1)).max() > 1e-4 * size:
+            return False
+    return True
+
+
 def front_polygons(case: FoamCase) -> tuple[list[np.ndarray], np.ndarray]:
     """Return (polygons in the x–y plane, owning cell index per polygon).
 
@@ -25,6 +37,8 @@ def front_polygons(case: FoamCase) -> tuple[list[np.ndarray], np.ndarray]:
     if flat_axis(case) in (0, 1) and not any(case.boundary[n]["type"] == "wedge" for n in planes):
         raise ValueError("a 2-D case that does not lie in the x–y plane")          # ``cut`` shows it
     is_wedge = any(case.boundary[n]["type"] == "wedge" for n in planes)
+    if is_wedge and not _around_x(case, [n for n in planes if case.boundary[n]["type"] == "wedge"]):
+        raise ValueError("a slice that is not around the x axis")                  # ``cut`` shows it
     if is_wedge:
         planes = [min((n for n in planes if case.boundary[n]["type"] == "wedge"),
                       key=lambda n: case.face_centres[case.patch_faces(n)][:, 2].mean())]

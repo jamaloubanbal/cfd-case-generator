@@ -231,7 +231,11 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
    `cold_wall`. Without an LLM, a keyword heuristic (English and French) decides. Every
    difference between the two is reported.
 3. **Patch types.** These are set from the roles (`wall`, `symmetryPlane`, `empty`; `symmetry`
-   when a symmetry group is not flat, e.g. several sides in one group).
+   when a symmetry group is not flat, e.g. several sides in one group). A thin slice around an axis,
+   one cell thick (up to 20°), is an axisymmetric case: its two flat sides, with the role `symmetry` or
+   `empty`, become OpenFOAM's `wedge` patches. If both sides are in one group, the import splits it, and
+   it turns the slice onto a coordinate plane where needed; a note says so. The axis must be along x, y
+   or z ([`mesh_slice.py`](../app/mesh_slice.py) says why `symmetry` gives a wrong flow next to the axis).
 4. **Inlet direction.** Each inlet blows along its inward normal, so ducts need not point
    along x.
 5. **Case and checks.** The case uses the imported mesh (`Allrun` skips `blockMesh`). Mesh
@@ -736,6 +740,7 @@ app/
 ├── review.py               # result reviewer (checks + LLM verdict)
 ├── saturne.py              # code_saturne backend (SALOME meshes)
 ├── mesh_import.py          # SALOME (.unv) mesh import and boundary-role mapping
+├── mesh_slice.py           # Imported slices around an axis: wedge patches
 ├── editor.py               # parameter-editor overrides → analysis
 ├── validation.py           # physics checks (Re, Ma, y+, CFL, resolution)
 ├── generators/             # one generator per solver + shared base (meshing maths)

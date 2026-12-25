@@ -230,7 +230,8 @@ def generate(analysis: dict, unv: str | Path | None, out: Path, description: str
     if analysis.get("geometry_type") == "imported_mesh":
         unv = Path(unv)
         shutil.copy(unv, out / "MESH" / unv.name)
-        patches = analysis.get("_mesh_patches") or []
+        patches = [{**p, "name": p.get("group") or p["name"]} for p in analysis.get("_mesh_patches") or []]
+        patches = list({p["name"]: p for p in patches}.values())        # a group the import split in two: once
         bad = [p["name"] for p in patches if zone_name(p["name"]) != p["name"]]
         if bad:
             raise ValueError(f"mesh group(s) {', '.join(bad)}: reserved words in code_saturne; "

@@ -21,7 +21,9 @@ from pathlib import Path
 
 import numpy as np
 
+from app.mesh_slice import prepare_slice
 from app.postprocess import FoamCase
+
 
 def mesh_hint(mesh: "ImportedMesh") -> str:
     """Analysis hint with the mesh's dimensions, so the LLM picks a sensible length scale."""
@@ -31,7 +33,10 @@ def mesh_hint(mesh: "ImportedMesh") -> str:
         k = flat_axis(FoamCase(mesh.poly_mesh.parent.parent))
     except FileNotFoundError:                         # a hint only: its absence must not stop the analysis
         k = None
-    if k is None:
+    if any(p.slice_side for p in mesh.patches):
+        length = ("the diameter the user names (of the pipe, nozzle or body), otherwise twice the radius of the inlet. The mesh "
+                  "is a thin slice around an axis, so the case is axisymmetric: do not use its thickness or an area")
+    elif k is None:
         length = ("the diameter of a round pipe, the hydraulic diameter of any other inlet (≈ square root of the inlet area "
                   "for a square duct)")
     else:                                             # its thickness is arbitrary, and so is every area that includes it
@@ -70,6 +75,8 @@ class Patch:
     role: str | None = None
     planar: bool = True                    # every face has the same normal
     diameter: float | None = None          # of a flat round group [m]
+    slice_side: bool = False               # one of the two flat sides of a thin slice around an axis
+    group: str | None = None               # its group in the file, when the import split that group in two
 
 
 @dataclass
@@ -144,6 +151,8 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-15:])
         raise ValueError(f"ideasUnvToFoam could not convert the file:\n{tail}")
 
+    before = set(FoamCase(work).boundary)
+    sides, note = prepare_slice(work)
     case = FoamCase(work)
     pts = case.points
     patches = []
@@ -156,8 +165,9 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         normal = tuple(float(c) for c in (total / mag if mag > 1e-12 * max(area, 1e-30) else (0.0, 0.0, 0.0)))
         n = sf / np.linalg.norm(sf, axis=1, keepdims=True)
         planar = bool(len(n)) and bool((((n - n[0]) ** 2).sum(axis=1) < 1e-16).all())   # as symmetryPlane checks it
-        patches.append(Patch(pname, b["nFaces"], area, normal, planar=planar, diameter=round_diameter(case, pname)))
-    notes = []
+        patches.append(Patch(pname, b["nFaces"], area, normal, planar=planar, diameter=round_diameter(case, pname),
+                             slice_side=pname in sides, group=None if pname in before else pname.rsplit("_", 1)[0]))
+    notes = [note] if note else []
     if "defaultFaces" in case.boundary:
         notes.append("Some boundary faces belong to no SALOME group; they were put in 'defaultFaces'. "
                      "Give every boundary a group in SALOME, or assign 'defaultFaces' a role.")
@@ -271,15 +281,19 @@ def apply_roles(mesh: ImportedMesh, roles: dict[str, str]) -> list[dict]:
     boundary = mesh.poly_mesh / "boundary"
     text = boundary.read_text()
     out = []
+    sides = [roles.get(p.name, "wall") for p in mesh.patches if p.slice_side]
+    wedge = len(sides) == 2 and set(sides) <= {"symmetry", "empty"}      # both mean: nothing happens across the sides
     for p in mesh.patches:
         role = roles.get(p.name, "wall")
         of_type = _OF_TYPE[role]
         if role == "symmetry" and not p.planar:          # e.g. both sides in one group: symmetryPlane would stop
             of_type = "symmetry"
+        if wedge and p.slice_side:
+            role = of_type = "wedge"
         text = re.sub(rf"(\n\s*{re.escape(p.name)}\s*\{{[^}}]*?\btype\s+)\w+;", rf"\g<1>{of_type};", text)
         text = re.sub(rf"(\n\s*{re.escape(p.name)}\s*\{{[^}}]*?)\n\s*inGroups[^;]*;", r"\1", text)
         out.append({"name": p.name, "of_type": of_type, "role": _MACRO_ROLE.get(role, role),
-                    "normal": list(p.normal), "area": p.area})
+                    "normal": list(p.normal), "area": p.area} | ({"group": p.group} if p.group else {}))
     boundary.write_text(text)
     return out
 
