@@ -52,6 +52,7 @@ def _with_mesh(analysis: dict, args, description: str | None) -> dict:
                              model=getattr(args, "model", None))
     for item in args.role:
         name, _, role = item.partition("=")
+        name = name if name in roles else next((p.name for p in mesh.patches if p.group == name), name)    # renamed on import
         if name not in roles or role not in ROLES:
             raise ValueError(f"--role {item}: groups are {', '.join(roles)}; roles are {', '.join(ROLES)}")
         roles[name] = role

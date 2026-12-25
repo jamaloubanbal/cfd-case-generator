@@ -53,7 +53,9 @@ def mesh_hint(mesh: "ImportedMesh") -> str:
             "Choose the solver, fluid, flow model and inlet speed. Use as characteristic_length the "
             f"following: {length} for internal flow, or the body size for external flow, not the domain length. Name the inlet "
             "boundary condition 'inlet' and the outlet 'outlet'. Set geometry_type to 'channel' (the "
-            "geometry comes from the mesh).]")
+            "geometry comes from the mesh). Natural convection between a hot and a cold wall, without a flow through the mesh, is "
+            "different: solver buoyantSimpleFoam, geometry_type 'cavity', no inlet and no inlet speed, the temperatures on 'hotWall' "
+            "and 'coldWall', and the distance between these two walls as characteristic_length.]")
 
 
 ROLES = ("inlet", "outlet", "wall", "symmetry", "empty", "hot_wall", "cold_wall")
@@ -76,7 +78,8 @@ class Patch:
     planar: bool = True                    # every face has the same normal
     diameter: float | None = None          # of a flat round group [m]
     slice_side: bool = False               # one of the two flat sides of a thin slice around an axis
-    group: str | None = None               # its group in the file, when the import split that group in two
+    group: str | None = None               # its group in the file, when the import split or renamed that group
+    flat_side: bool = False                # holds one or both flat sides of a 2-D mesh one cell thick
 
 
 @dataclass
@@ -133,6 +136,35 @@ def wrong_pipe_size(diameters: dict[str, float | None], description: str | None)
                "Check that the text and the mesh belong to the same case."))
 
 
+def _readable_names(file: Path) -> dict[str, str]:
+    """Rename patches (file 'boundary') or zones that OpenFOAM cannot read back (a name starting with a digit: SALOME
+    groups are often just numbered, and every solver then stops while reading the mesh).  Returns {new: name in the file}."""
+    text, renamed = file.read_text(), {}
+    names = re.findall(r"\n[ \t]*(\S+)\s*\{", text[text.index("\n(") if "\n(" in text else 0:])
+    for old in names:
+        if re.match(r"[A-Za-z_]", old):
+            continue
+        new = "group_" + re.sub(r"[^\w.-]", "_", old)
+        while new in names or new in renamed:
+            new += "_"
+        text = re.sub(rf"(\n[ \t]*){re.escape(old)}(\s*\{{)", rf"\g<1>{new}\g<2>", text, count=1)
+        renamed[new] = old
+    if renamed:
+        file.write_text(text)
+    return renamed
+
+
+def _flat_side(n: np.ndarray, n_cells: int) -> bool:
+    """Do these faces (unit normals *n*) cover one or both flat sides of a mesh one cell thick along x, y or z?"""
+    if len(n) not in (n_cells, 2 * n_cells) or n_cells < 2:
+        return False
+    along = np.abs(n[0]).argmax()
+    if not (np.abs(n[:, along]) > 1 - 1e-9).all():
+        return False
+    both = abs(float(n[:, along].sum()))                      # the two sides face opposite ways
+    return both > n_cells - 0.5 if len(n) == n_cells else both < 0.5
+
+
 def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
     """Convert a .unv file to an OpenFOAM polyMesh in a temporary directory and describe it."""
     if not shutil.which("ideasUnvToFoam"):
@@ -151,6 +183,9 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-15:])
         raise ValueError(f"ideasUnvToFoam could not convert the file:\n{tail}")
 
+    renamed = _readable_names(boundary)
+    for zones in boundary.parent.glob("*Zones"):              # groups of volumes, and of faces inside the mesh
+        _readable_names(zones)
     before = set(FoamCase(work).boundary)
     sides, note = prepare_slice(work)
     case = FoamCase(work)
@@ -165,9 +200,14 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         normal = tuple(float(c) for c in (total / mag if mag > 1e-12 * max(area, 1e-30) else (0.0, 0.0, 0.0)))
         n = sf / np.linalg.norm(sf, axis=1, keepdims=True)
         planar = bool(len(n)) and bool((((n - n[0]) ** 2).sum(axis=1) < 1e-16).all())   # as symmetryPlane checks it
+        group = pname if pname in before else pname.rsplit("_", 1)[0]
+        group = renamed.get(group, group)
         patches.append(Patch(pname, b["nFaces"], area, normal, planar=planar, diameter=round_diameter(case, pname),
-                             slice_side=pname in sides, group=None if pname in before else pname.rsplit("_", 1)[0]))
+                             slice_side=pname in sides, group=group if group != pname else None, flat_side=_flat_side(n, case.n_cells)))
     notes = [note] if note else []
+    if renamed:
+        notes.append("OpenFOAM cannot read a group name that starts with a digit: " + ", ".join(
+            f"'{old}' is now '{new}'" for new, old in renamed.items()) + ".")
     if "defaultFaces" in case.boundary:
         notes.append("Some boundary faces belong to no SALOME group; they were put in 'defaultFaces'. "
                      "Give every boundary a group in SALOME, or assign 'defaultFaces' a role.")
@@ -196,7 +236,39 @@ def heuristic_roles(patches: list[Patch]) -> dict[str, str]:
     for p in patches:
         name = p.name.lower()
         roles[p.name] = next((r for r, rx in _KEYWORDS if re.search(rx, name)), "wall")
+        if p.flat_side and roles[p.name] == "wall":       # "sides": walls there would stop a 2-D flow
+            roles[p.name] = "empty"
     return roles
+
+
+_NAMES = r"['\"“‘]?[\w.-]*\w['\"”’]?"
+_GROUP_IS = re.compile(rf"\b(?:groupe?s?|patch(?:es)?|boundar(?:y|ies))\s+({_NAMES}(?:\s*(?:,|and|et|&)\s*{_NAMES})*)\s*"
+                       r"(?:is|are|est|sont|=|:)\s*((?:(?!\b(?:and|et)\s+(?:the\s+)?(?:groupe?s?|patch|boundar))(?:[^,;.\n]|[.,](?=\d)))+)", re.I)
+_WORDS = [  # (role, what the text calls such a group)
+    ("empty", r"\bempty\b|\bflat (?:sides?|faces?)|\bfront\b|\bback\b|2-?D (?:sides?|planes?)"),
+    ("symmetry", r"symmetr|free[- ]?slip|slip wall"),
+    ("wall", r"adiabatic|insulated|isol[ée]e?|adiabatique"),
+    ("hot_wall", r"\bhot\b|\bheated\b|\bwarm\b|chaud"),
+    ("cold_wall", r"\bcold\b|\bcooled\b|froid"),
+    ("inlet", r"\binlet\b|\binflow\b|entr[ée]e"),
+    ("outlet", r"\boutlet\b|\boutflow\b|\bexit\b|sortie"),
+    ("wall", r"\bwalls?\b|paroi"),
+]
+
+
+def stated_roles(patches: list[Patch], description: str) -> dict[str, str]:
+    """Roles that the description itself gives: "group 3 is the cold wall", "groups 2 and 4 are adiabatic walls"."""
+    said: dict[str, set[str]] = {}
+    for m in _GROUP_IS.finditer(description or ""):
+        role = next((r for r, rx in _WORDS if re.search(rx, m[2], re.I)), None)
+        for name in re.split(r"\s*(?:,|&|\band\b|\bet\b)\s*", m[1]) if role else ():
+            said.setdefault(name.strip("'\"“”‘’").lower(), set()).add(role)
+    out = {}
+    for p in patches:
+        roles = {r for n in {p.name.lower(), (p.group or p.name).lower()} for r in said.get(n, ())}
+        if len(roles) == 1:
+            out[p.name] = roles.pop()
+    return out
 
 
 ROLE_SCHEMA = {
@@ -226,7 +298,7 @@ Return one entry per patch, with the exact patch name.
 def llm_roles(patches: list[Patch], description: str, backend: str, model: str | None = None,
               api_key: str | None = None, base_url: str | None = None) -> dict[str, str]:
     from app.llm import ask_json
-    lines = [f"- {p.name}: {p.n_faces} faces, area {p.area:.4g} m², outward normal "
+    lines = [f"- {p.name}{f' (group {p.group} in the description)' if p.group else ''}: {p.n_faces} faces, area {p.area:.4g} m², outward normal "
              f"({p.normal[0]:.2f}, {p.normal[1]:.2f}, {p.normal[2]:.2f})" for p in patches]
     answer = ask_json(_ROLE_SYSTEM, f"Problem: {description}\n\nPatches:\n" + "\n".join(lines),
                       ROLE_SCHEMA, backend=backend, model=model, api_key=api_key, base_url=base_url)
@@ -239,7 +311,7 @@ def map_roles(patches: list[Patch], description: str = "", backend: str | None =
               **llm_kwargs) -> tuple[dict[str, str], list[str]]:
     """Roles for every patch: the LLM if *backend* is given, the keyword heuristic otherwise
     (and for any patch the LLM skipped).  Returns (roles, notes)."""
-    roles, notes = heuristic_roles(patches), []
+    roles, notes, said = heuristic_roles(patches), [], stated_roles(patches, description)
     if backend:
         try:
             llm = llm_roles(patches, description, backend, **llm_kwargs)
@@ -251,8 +323,17 @@ def map_roles(patches: list[Patch], description: str = "", backend: str | None =
                     notes.append(f"{name}: LLM chose '{role}' (name heuristic: '{roles[name]}').")
                 roles[name] = role
             missing = [p.name for p in patches if p.name not in llm]
+            missing = [n for n in missing if n not in said]
             if missing:
                 notes.append("LLM gave no role for " + ", ".join(missing) + "; used the heuristic.")
+    changed = [f"{n} = {r}" for n, r in said.items() if roles[n] != r]
+    roles.update(said)
+    if changed:
+        notes.append("From the description: " + ", ".join(changed) + ".")
+    for p in patches:
+        if p.flat_side and roles[p.name] == "wall" and p.name not in said:
+            roles[p.name] = "empty"
+            notes.append(f"{p.name}: these are the flat sides of a mesh one cell thick, so 'empty' (2-D) instead of 'wall'.")
     return roles, notes
 
 

@@ -9,12 +9,15 @@ import math
 from pathlib import Path
 
 from .base import BaseCaseGenerator
+from app.heated_cavity import wall_temperatures
 from app.naming import is_inlet_name
 
 
 # Sutherland's law for air, mu = As sqrt(T) / (1 + Ts/T)
 SUTHERLAND_AIR = (1.458e-6, 110.4)
 PLUME_ITERATIONS = 15000
+TURBULENT_ITERATIONS = 10000      # a tall turbulent cavity was still changing by 2 % per 100 iterations after 2000
+LONGEST_CELL = 4                  # length over width of the cells along the long side of a tall or wide cavity
 
 
 def plume_temperatures(analysis: dict) -> tuple[float, float]:
@@ -127,6 +130,14 @@ class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
         ny = max(20, int(char_len / char_len * 50))
         nz = 1
         domain_x, domain_y, nx, ny = self._mesh_overrides(ctx, analysis, domain_x, domain_y, nx, ny)
+        counts = analysis.get("suggested_mesh") or {}
+        if ctx["geometry_type"] == "cavity" and counts.get("nx") is None and counts.get("ny") is None:
+            # Square cells all along a tall cavity cost time and gain nothing: the flow changes across it
+            ratio = domain_y / domain_x
+            if ratio > 1:
+                ny = max(nx, round(ny / min(ratio, LONGEST_CELL)))
+            else:
+                nx = max(ny, round(nx * max(ratio, 1 / LONGEST_CELL)))
 
         omega_inlet = eps_inlet / (0.09 * max(k_inlet, 1e-30))
         nuTilda_inlet = nu * 3.0
@@ -149,6 +160,9 @@ class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
             ny=ny,
             nz=nz,
         )
+        if ctx["turb_model"] != "laminar":
+            ctx["n_iterations"] = TURBULENT_ITERATIONS
+        ctx["hot_on_right"] = analysis.get("hot_side") == "right"
         self._build_geometry_extra(ctx["geometry_type"], analysis, ctx)
         if ctx["geometry_type"] == "plume":
             self._plume_context(analysis, ctx, nu)
@@ -185,26 +199,10 @@ class BuoyantSimpleFoamGenerator(BaseCaseGenerator):
     @staticmethod
     def _extract_temperatures(analysis: dict) -> tuple:
         """Return (T_hot, T_cold, T_initial) from the analysis dict."""
-        T_hot = 350.0
-        T_cold = 300.0
-
-        for bc in analysis.get("boundary_conditions", []):
-            name = bc.get("patch_name", "").lower()
-            vals = bc.get("values", {})
-            T_val = vals.get("T")
-            if T_val is None:
-                continue
-            try:
-                T_val = float(T_val)
-            except (TypeError, ValueError):
-                continue
-
-            if "hot" in name or "left" in name:
-                T_hot = T_val
-            elif "cold" in name or "right" in name:
-                T_cold = T_val
-            elif is_inlet_name(name):
-                T_cold = T_val  # treat inlet temperature as cold reference
-
+        T_hot, T_cold = wall_temperatures(analysis.get("boundary_conditions") or [])
+        if T_hot is None:
+            T_hot = 350.0 if T_cold is None or T_cold < 350.0 else T_cold + 50.0
+        if T_cold is None:
+            T_cold = 300.0 if T_hot > 300.0 else T_hot - 50.0
         T_initial = 0.5 * (T_hot + T_cold)
         return T_hot, T_cold, T_initial

@@ -91,6 +91,12 @@ flowchart LR
      with an inlet velocity (outside a plume) becomes simpleFoam
    - plumes: one upward source and the ambient temperature, k-ω SST (k-ε on request), and
      Sutherland's viscosity law when the description asks for it
+   - natural convection: the hot and cold wall temperatures and the cavity's width and height written in the
+     description replace different ones from the model; the hot wall is on the right when the description says so
+     (else on the left); a cavity heated from below is reported as not represented
+     ([`heated_cavity.py`](../app/heated_cavity.py))
+   - turbulent natural convection may take 10,000 iterations (laminar: 2,000; the run stops earlier once converged), and
+     the default mesh of a tall or wide cavity has cells up to 4 times longer along it than across
    - for single-box meshes, the domain follows the geometry's dimensions and cell counts
      written in the description ("80 × 200 cells") are used
    - what the case cannot represent (a geometry feature, an extra inlet or outlet, a viscosity law, LES, a transient
@@ -208,7 +214,8 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
 1. Build the geometry and a **3-D volume mesh** (e.g. NETGEN, with viscous layers if needed).
 2. Create a **group of faces for every boundary** (Mesh → Create Group, type *Face*) and name
    it: `inlet`, `outlet`, `walls`, `entree`, `paroi`, `farfield`, … Faces in no group end up
-   in a `defaultFaces` patch.
+   in a `defaultFaces` patch. A name that starts with a digit is changed on import (`3` becomes `group_3`, with a
+   note), because OpenFOAM cannot read it.
 3. For a 2-D case, mesh a slab one cell thick and put its two flat sides in a group such as
    `frontAndBack` (role *empty*), or each side in its own group.
 4. Export: *File → Export → UNV*.
@@ -230,7 +237,8 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
    patch.
 2. **Role mapping.** The LLM maps each patch to a role from its name, size and orientation and
    from your description: `inlet`, `outlet`, `wall`, `symmetry`, `empty`, `hot_wall` or
-   `cold_wall`. Without an LLM, a keyword heuristic (English and French) decides. Every
+   `cold_wall`. A role written in the description ("group 3 is the cold wall") comes first. The flat sides of a mesh
+   one cell thick are `empty` rather than `wall`, whatever their name. Without an LLM, a keyword heuristic (English and French) decides. Every
    difference between the two is reported.
 3. **Patch types.** These are set from the roles (`wall`, `symmetryPlane`, `empty`; `symmetry`
    when a symmetry group is not flat, e.g. several sides in one group). A thin slice around an axis,
@@ -742,6 +750,7 @@ app/
 ├── review.py               # result reviewer (checks + LLM verdict)
 ├── saturne.py              # code_saturne backend (SALOME meshes)
 ├── mesh_import.py          # SALOME (.unv) mesh import and boundary-role mapping
+├── heated_cavity.py        # natural convection: sizes, temperatures and hot side from the text
 ├── mesh_slice.py           # Imported slices around an axis: wedge patches
 ├── editor.py               # parameter-editor overrides → analysis
 ├── validation.py           # physics checks (Re, Ma, y+, CFL, resolution)

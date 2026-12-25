@@ -19,7 +19,7 @@ import re
 from typing import Any
 
 from app.schema import GEOMETRIES, GEOMETRY_PARAM_KEYS, SOLVERS, TURB_MODELS
-from app import inlet_profile
+from app import heated_cavity, inlet_profile
 from app.naming import is_inlet_name
 
 
@@ -97,6 +97,15 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
     # is the stronger signal and the solver is fixed to match (the LLM evaluation showed
     # models picking the right geometry with the wrong solver more often than the reverse).
     geometry = a.get("geometry_type")
+    if own_geometry == "imported_mesh" and solver != "interFoam" and heated_cavity.closed_and_buoyant(description) \
+            and (solver != "buoyantSimpleFoam" or _has_inflow(a)):
+        # A model gave a closed, heated cavity an inlet speed: it knew only that the user has a mesh of their own
+        notes.append("The description is natural convection without any inlet: using buoyantSimpleFoam, without an inlet speed"
+                     + (f" (the model chose {solver})." if solver != "buoyantSimpleFoam" else "."))
+        solver = a["solver"] = "buoyantSimpleFoam"
+        geometry = a["geometry_type"] = "cavity"
+        a["boundary_conditions"] = [{**b, "values": {k: v for k, v in (b.get("values") or {}).items() if k != "U"}}
+                                    for b in a.get("boundary_conditions") or [] if isinstance(b, dict)]
     if geometry not in ("stl_import", "imported_mesh"):          # user-supplied meshes keep their geometry
         # A buoyant source in open surroundings is a plume, whatever box the model chose
         # (a model once made a hot-air plume a side-heated closed cavity).
@@ -264,8 +273,11 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
 
     # ── Reynolds number: consistent with U·L/ν and with the user's request ───
     a["Re"] = _consistent_reynolds(a, solver, char_len, nu, description, notes)
-    if solver == "buoyantSimpleFoam" and a.get("geometry_type") == "cavity":
-        _consistent_rayleigh(a, description, nu, notes)
+    if solver == "buoyantSimpleFoam" and a.get("geometry_type") != "plume":
+        heated_cavity.follow_the_text(a, description, notes)
+        char_len = a["characteristic_length"]
+        if a.get("geometry_type") == "cavity" and not own_geometry:       # (the size of an own mesh is what it is)
+            _consistent_rayleigh(a, description, nu, notes)
 
     # ── Flow model must match the regime (only where Re leaves no doubt) ─────
     # A RANS model the user names is their choice, not a model mistake: keep it, and say so
@@ -588,6 +600,9 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
     if re.search(r"\b(LES|DNS|large[- ]eddy|direct numerical)\b", text, re.I):
         out.append(f"**Turbulence:** LES and DNS are not supported; the case uses "
                    f"{a.get('turb_model', 'a RANS model')}.")
+    if a.get("solver") == "buoyantSimpleFoam" and geometry == "cavity" and heated_cavity.FROM_BELOW.search(text):
+        out.append("**Heating:** the description heats the cavity from below, but the built-in cavity has its hot and cold "
+                   "walls at the sides; the case solves that different flow. To model yours, import your own mesh.")
     out += _scope_mismatches(a, text, own_mesh)
     out += _extra_openings(a, text)
     if inlet_profile.asked_for(text):
@@ -886,6 +901,12 @@ def _consistent_rayleigh(a: dict, description: str | None, nu: float, notes: lis
     L = _to_float(a.get("characteristic_length")) or 1.0
     ra = 9.81 / T_mean * dT * L ** 3 / (nu * alpha)
     if abs(ra / ra_user - 1) <= _RE_TOLERANCE:
+        return
+    if box := heated_cavity.stated_box(description):          # sizes written in the text are kept
+        each = [9.81 / T_mean * dT * s ** 3 / (nu * alpha) for s in box]
+        if not any(abs(r / ra_user - 1) <= _RE_TOLERANCE for r in each):
+            notes.append(f"The description gives Ra = {ra_user:g}, but its sizes and temperatures give Ra = {each[0]:.3g} on the "
+                         f"width and {each[1]:.3g} on the height. The sizes are kept: check the numbers.")
         return
     L_new = (ra_user * nu * alpha * T_mean / (9.81 * dT)) ** (1.0 / 3.0)
     notes.append(f"The description asks for Ra = {ra_user:g} but a {L:.3g} m cavity with ΔT = {dT:g} K "

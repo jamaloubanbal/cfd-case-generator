@@ -13,9 +13,9 @@ FoamFile
     object      blockMeshDict;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
-// Geometry: square cavity (natural convection)
-//   hotWall  : left face  (x = 0)
-//   coldWall : right face (x = domain_x)
+// Geometry: rectangular cavity (natural convection)
+//   hotWall  : {{ 'right face (x = domain_x)' if hot_on_right | default(false) else 'left face  (x = 0)' }}
+//   coldWall : {{ 'left face  (x = 0)' if hot_on_right | default(false) else 'right face (x = domain_x)' }}
 //   top      : top face   (y = domain_y)
 //   bottom   : bottom face (y = 0)
 //   frontAndBack : empty (2-D)
@@ -48,13 +48,13 @@ boundary
     hotWall
     {
         type wall;
-        faces ( (0 4 7 3) );
+        faces ( {{ '(1 2 6 5)' if hot_on_right | default(false) else '(0 4 7 3)' }} );
     }
 
     coldWall
     {
         type wall;
-        faces ( (1 2 6 5) );
+        faces ( {{ '(0 4 7 3)' if hot_on_right | default(false) else '(1 2 6 5)' }} );
     }
 
     top
