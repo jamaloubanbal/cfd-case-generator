@@ -106,7 +106,7 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
                          f"'plume' geometry with buoyantSimpleFoam (instead of {geometry!r}).")
             geometry, solver = "plume", "buoyantSimpleFoam"
             a["solver"] = solver
-        if geometry != "flat_plate" and solver in _INCOMPRESSIBLE + ("rhoSimpleFoam",) \
+        if geometry != "flat_plate" and not own_geometry and solver in _INCOMPRESSIBLE + ("rhoSimpleFoam",) \
                 and _FLAT_PLATE.search(description or ""):
             notes.append(f"A boundary layer on a flat plate: using the 'flat_plate' geometry (one wall, "
                          f"free-slip far field) instead of {geometry!r}.")
@@ -159,6 +159,12 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
     default_nu, default_rho = (1.0e-6, 1000.0) if is_liquid else (1.5e-5, 1.225)
 
     nu = _in_range(fluid.get("nu"), *_NU_RANGE)
+    stated_nu = _in_range(stated_viscosity(description), *_NU_RANGE) if solver != "interFoam" else None
+    if stated_nu and (nu is None or abs(nu / stated_nu - 1) > 0.01):
+        # A model dropped the exponent of "1.2e-5 m²/s"; the default for the fluid then replaced a value the text has
+        notes.append(f"The description gives a kinematic viscosity of {stated_nu:g} m²/s — using it "
+                     f"(the model answered {fluid.get('nu')!r}).")
+        nu = stated_nu
     if nu is None and _viscosity_matches_stated_re(a, fluid.get("nu"), description):
         # A "numerical" fluid (U = 1, D = 1.5, ν = 0.015 for Re = 100) is deliberate when U·L/ν
         # gives the Reynolds number the user asked for; replacing it slowed the flow 1000-fold.
@@ -779,6 +785,34 @@ _SPEED_PATTERN = re.compile(
 _PER_HOUR = {"k": 1 / 3.6, "m": 0.44704, "n": 0.514444}          # km/h and kph, mph, knots
 
 
+# "kinematic viscosity of 1.5e-5 m²/s", "ν = 1 mm²/s", "nu = 1.0 × 10⁻⁶ m2/s", "(1e-6 m^2/s)", "12 cSt"
+_VISCOSITY_PATTERN = re.compile(
+    r"(?<![\w.,^])(?:(?P<num>\d+(?:[.,]\d+)?(?:e[-+−]?\d+)?)\s*(?:[x×·*]\s*10\s*(?:\^\s*[({]?(?P<pow>[-+−]?\d+)[)}]?"
+    r"|(?P<sup>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)))?|10\s*(?:\^\s*[({]?(?P<pow10>[-+−]?\d+)[)}]?|(?P<sup10>⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)))\s*"
+    r"(?:(?P<unit>mm|cm|m)\s*(?:²|\^?2)\s*(?:/\s*s(?:ec(?:ond)?)?|[.·*\s]?\s*s\s*(?:\^?-1|⁻¹))|(?P<cst>cSt|centistokes))"
+    r"(?![\w²³^*])", re.I)
+_VISCOSITY_UNITS = {"m": 1.0, "cm": 1e-4, "mm": 1e-6}
+_VISCOSITY_NAMES = re.compile(r"(?P<viscosity>viscosit|ν|\bnu\b)|diffusivit|\balpha\b|α|circulation", re.I)
+
+
+def stated_viscosity(description: str | None) -> float | None:
+    """The kinematic viscosity written in the description [m²/s]; None without one, or with several that differ."""
+    text, found = description or "", []
+    for m in _VISCOSITY_PATTERN.finditer(text):
+        before = re.split(r"[.;\n]\s+(?=[A-Z])|\n", text[max(0, m.start() - 90):m.start()])[-1]
+        names = list(_VISCOSITY_NAMES.finditer(before))          # what the number belongs to: the last word before it
+        if m["cst"] or (names[-1]["viscosity"] if names else re.match(r"[\s(]*(?:kinematic )?viscosit", text[m.end():], re.I)):
+            found.append(_with_power(m) * (1e-6 if m["cst"] else _VISCOSITY_UNITS[m["unit"].lower()]))
+    return _single(found)
+
+
+def _with_power(m: re.Match) -> float:
+    """The number of a match with the groups num, pow, sup, pow10 and sup10 ("5e-3", "1.5 × 10⁻⁵", "10^-6")."""
+    value = float((m["num"] or "1").lower().replace(",", ".").replace("−", "-"))
+    power = m["pow"] or m["pow10"] or (m["sup"] or m["sup10"] or "").translate(_SUPERSCRIPT)
+    return value * 10.0 ** int(power.replace("−", "-")) if power else value
+
+
 _MEAN_BEFORE = re.compile(r"\b(?:mean|averaged?|bulk)\b(?:(?!\band\b)[^.;,()\d]){0,30}$", re.I)
 _MEAN_AFTER = re.compile(r"[\s(]*(?:on average|mean|average|bulk)\b", re.I)
 
@@ -803,10 +837,7 @@ def _single(values) -> float | None:
 def _speeds(description: str | None) -> list[tuple[float, re.Match]]:
     speeds = []
     for m in _SPEED_PATTERN.finditer(description or ""):
-        value = float((m["num"] or "1").lower().replace(",", ".").replace("−", "-"))
-        power = m["pow"] or m["pow10"] or (m["sup"] or m["sup10"] or "").translate(_SUPERSCRIPT)
-        if power:
-            value *= 10.0 ** int(power.replace("−", "-"))
+        value = _with_power(m)
         if m["hour"]:
             hour = m["hour"].lower()
             value *= _PER_HOUR["n" if hour.startswith("knot") else hour[0]]

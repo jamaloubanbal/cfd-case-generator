@@ -107,6 +107,8 @@ flowchart LR
      rough wall functions (nutkRoughWallFunction); the wall cells are kept taller than it
    - inlet profile: uniform, or fully developed when the description asks for it ("a fully
      developed profile at the inlet"); see [Inlet profile](#inlet-profile)
+   - a kinematic viscosity written in the description (`1.5e-5 m²/s`, `1 mm²/s`, `12 cSt`, …) replaces a
+     different one from the model (not in free-surface cases, which have two fluids)
    - a viscosity outside the range of real fluids is corrected, unless U·L/ν with it gives
      the Reynolds number the description asks for (a deliberate "numerical" fluid)
    - pipes and cylinders: Re uses the diameter, also when the AI gives the radius as the length, and
