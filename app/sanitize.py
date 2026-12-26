@@ -18,6 +18,7 @@ import math
 import re
 from typing import Any
 
+from app.ai_notes import FromText, assumptions
 from app.schema import GEOMETRIES, GEOMETRY_PARAM_KEYS, SOLVERS, TURB_MODELS
 from app import heated_cavity, inlet_profile, obstacle_words, run_request
 from app.naming import is_inlet_name
@@ -345,8 +346,8 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
     asked = inlet_profile.asked_for(description) or a.get("inlet_profile") == "developed"
     a["inlet_profile"] = "developed" if asked and inlet_profile.supported(a) else "uniform"
     if a["inlet_profile"] == "developed":
-        notes.append("Inlet: fully developed profile, with the inlet speed as its mean "
-                     f"({_first_inlet_speed(a['boundary_conditions']):.4g} m/s).")
+        note = f"Inlet: fully developed profile, with the inlet speed as its mean ({_first_inlet_speed(a['boundary_conditions']):.4g} m/s)."
+        notes.append(FromText(note) if inlet_profile.asked_for(description) else note)
 
     a["is_transient"] = bool(a.get("is_transient", solver in ("pimpleFoam", "interFoam")))
     if a["solver"] != model_solver:                      # the model's sentence still praises the solver it chose
@@ -354,10 +355,11 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
                                          f"The app uses {a['solver']} instead of {model_solver}, the model's choice.")
     a["duration"] = run_request.stated_duration(description) if a["solver"] in ("pimpleFoam", "interFoam") else None
     if a["duration"]:
-        notes.append(f"Simulated time: {a['duration']:g} s, as described.")
+        notes.append(FromText(f"Simulated time: {a['duration']:g} s, as described."))
     a["warnings"] = [str(w) for w in (a.get("warnings") or []) if w]
     if a.pop("_own_geometry"):
         a["geometry_type"] = own_geometry
+    a["warnings"] = assumptions(a)
     a["unsupported"] = unsupported_requests(a, description)
     return a, notes
 
@@ -412,7 +414,8 @@ def _roughness(a: dict, description: str | None, notes: list[str]) -> float | No
     if ks < 2e-6:
         notes.append(f"Wall roughness {ks * 1e6:.1f} µm ({src}): hydraulically smooth — smooth walls used.")
         return None
-    notes.append(f"Rough walls: k_s = {ks * 1e3:.3g} mm ({src}).")
+    note = f"Rough walls: k_s = {ks * 1e3:.3g} mm ({src})."
+    notes.append(note if src == "the model's estimate" else FromText(note))
     return ks
 
 
@@ -553,7 +556,7 @@ def _consistent_domain(a: dict, description: str | None, notes: list[str]) -> No
             mesh.pop(k, None)
         if cells:
             mesh["nx"], mesh["ny"] = cells
-            notes.append(f"Plume mesh: {cells[0]} radial × {cells[1]} vertical cells, as described.")
+            notes.append(FromText(f"Plume mesh: {cells[0]} radial × {cells[1]} vertical cells, as described."))
         return
     if a.get("geometry_type") not in _SINGLE_BOX:
         return

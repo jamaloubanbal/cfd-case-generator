@@ -109,6 +109,8 @@ flowchart LR
    - bodies in the flow that the description names (cylinders, a diamond, a building, a sphere…) but the case leaves out
      are in that red list too, with the advice to give the place and the size of each
      ([`obstacle_words.py`](../app/obstacle_words.py))
+   - the AI's own notes ("assumed …") are shown only where the final case agrees with them, in plain words: they are written
+     before these checks. What the app took from the text is listed apart from what it changed ([`ai_notes.py`](../app/ai_notes.py))
    - a diamond given as so much "across" (or from corner to corner) has that size between opposite corners, also when the
      model took it for the side
    - a steady flow asked for ("steady", "steady-state") replaces the transient pimpleFoam by simpleFoam, except behind
@@ -769,6 +771,7 @@ app/
 ├── mesh_import.py          # SALOME (.unv) mesh import and boundary-role mapping
 ├── heated_cavity.py        # natural convection: sizes, temperatures and hot side from the text
 ├── obstacle_words.py       # bodies in the flow the text names, against those the case has
+├── ai_notes.py             # the AI's notes that hold for the final case; notes on what the text gave
 ├── run_request.py          # a steady flow or a simulated time asked for in the text
 ├── mesh_slice.py           # Imported slices around an axis: wedge patches
 ├── editor.py               # parameter-editor overrides → analysis

@@ -53,7 +53,7 @@ def test_full_flow_analyse_generate(monkeypatch):
         mock_llm.assert_called_once()
 
         assert at.session_state["analysis"]["fluid"]["nu"] == pytest.approx(1.5e-5)
-        assert any("Automatic corrections" in i.value for i in at.info)
+        assert any("Changed by the app" in i.value for i in at.info)
 
         next(b for b in at.button if b.key == "btn_generate").click().run()
         _no_exceptions(at)

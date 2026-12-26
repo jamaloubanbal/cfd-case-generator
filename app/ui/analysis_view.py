@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import streamlit as st
 
+from app.ai_notes import FromText
+
 
 def _fmt(value, spec: str) -> str:
     return format(value, spec) if isinstance(value, (int, float)) and not isinstance(value, bool) else "—"
@@ -86,11 +88,15 @@ def render_analysis_summary(analysis: dict, notes: list[str]):
                 st.caption(schemes["justification"])
             st.caption("The generated case uses validated, solver-specific schemes from the templates.")
 
-    if notes:
-        st.info("**Automatic corrections** — these values from the model were implausible "
-                "and have been fixed:\n" + "\n".join(f"- {n}" for n in notes), icon="🛠️")
+    asked = [n for n in notes if isinstance(n, FromText)]
+    changed = [n for n in notes if not isinstance(n, FromText)]
+    if asked:
+        st.success("**Taken from your description:**\n" + "\n".join(f"- {n}" for n in asked), icon="📝")
+    if changed:
+        st.info("**Changed by the app** — where the AI's answer was implausible, incomplete or did not match your "
+                "description:\n" + "\n".join(f"- {n}" for n in changed), icon="🛠️")
 
     warnings = analysis.get("warnings") or []
     if warnings:
-        st.warning("**Assumptions & potential issues:**\n" + "\n".join(f"- {w}" for w in warnings))
+        st.warning("**Assumptions made by the AI** (change the description if one is wrong):\n" + "\n".join(f"- {w}" for w in warnings))
     return mesh_slot

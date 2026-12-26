@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from app.ai_notes import assumptions
 from app.naming import is_inlet_name
 
 
@@ -750,7 +751,7 @@ class BaseCaseGenerator(ABC):
             "turb_model":     turb_model,
             "omega_inlet":    f"{omega_inlet:.6e}",
             "nuTilda_inlet":  f"{nuTilda_inlet:.6e}",
-            "warnings":       list(analysis.get("warnings") or []),
+            "warnings":       assumptions(analysis),
             "n_cores":        int(analysis.get("n_cores") or 1),
             "mesh_bbox":      analysis.get("_mesh_bbox") if geometry_type == "imported_mesh" else None,
             "wall_roughness": (float(analysis["wall_roughness"]) if analysis.get("wall_roughness")

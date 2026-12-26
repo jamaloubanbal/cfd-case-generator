@@ -94,7 +94,7 @@ places three probes along the mid-height centreline.
 ./Allclean
 ```
 {% if warnings %}
-## Warnings from Analysis
+## Assumptions made by the AI
 
 {% for w in warnings -%}
 - {{ w }}

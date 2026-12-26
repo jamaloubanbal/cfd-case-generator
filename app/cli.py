@@ -76,9 +76,10 @@ def _load(path: str) -> tuple[dict, str | None]:
 
 
 def _prepare(raw: dict, description: str | None = None, own_mesh: bool = False) -> dict:
+    from app.ai_notes import FromText
     analysis, notes = sanitize_analysis(raw, description, own_geometry="imported_mesh" if own_mesh else None)
     for n in notes:
-        print(f"  corrected: {n}")
+        print(f"  {'from the description' if isinstance(n, FromText) else 'corrected'}: {n}")
     for u in analysis.get("unsupported") or []:
         print(f"  NOT REPRESENTED: {u.replace('**', '')}")
     return analysis
