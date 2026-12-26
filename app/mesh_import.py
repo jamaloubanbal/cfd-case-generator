@@ -247,6 +247,8 @@ def heuristic_roles(patches: list[Patch]) -> dict[str, str]:
         roles[p.name] = next((r for r, rx in _KEYWORDS if re.search(rx, name)), "wall")
         if p.flat_side and roles[p.name] == "wall":       # "sides": walls there would stop a 2-D flow
             roles[p.name] = "empty"
+        if p.slice_side and roles[p.name] == "wall":      # the same for the flat sides of a slice around an axis
+            roles[p.name] = "symmetry"
     return roles
 
 
@@ -343,6 +345,9 @@ def map_roles(patches: list[Patch], description: str = "", backend: str | None =
         if p.flat_side and roles[p.name] == "wall" and p.name not in said:
             roles[p.name] = "empty"
             notes.append(f"{p.name}: these are the flat sides of a mesh one cell thick, so 'empty' (2-D) instead of 'wall'.")
+        if p.slice_side and roles[p.name] == "wall" and p.name not in said:
+            roles[p.name] = "symmetry"
+            notes.append(f"{p.name}: a flat side of a thin slice around an axis, so 'symmetry' (axisymmetric) instead of 'wall'.")
     return roles, notes
 
 

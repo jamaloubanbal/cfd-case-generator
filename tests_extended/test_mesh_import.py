@@ -157,6 +157,18 @@ def test_agent_clean_keeps_an_imported_mesh(tmp_path: Path):
     assert not (tmp_path / "constant" / "polyMesh").exists()
 
 
+@pytest.mark.parametrize("name", ["sides_1", "flanks", "walls_of_the_slice", "Symmetry_1"])
+def test_the_flat_sides_of_a_slice_are_not_walls(monkeypatch, name):
+    """A group called 'sides' gave two walls 5 degrees apart: neither code converged, and nothing said why."""
+    from app import mesh_import
+    patches = [_p("inlet"), _p("outlet"), _p("walls"), Patch(name, 10, 1.0, (0.0, 0.0, 1.0), slice_side=True)]
+    assert heuristic_roles(patches)[name] == "symmetry" and heuristic_roles(patches)["walls"] == "wall"
+    monkeypatch.setattr(mesh_import, "llm_roles", lambda patches, *a, **k: {p.name: "wall" for p in patches if p.slice_side})
+    roles, notes = mesh_import.map_roles(patches, "Water in a pipe", backend="ollama")
+    assert roles[name] == "symmetry" and any("instead of 'wall'" in n for n in notes)
+    assert mesh_import.map_roles(patches, f"The group {name} is a wall")[0][name] == "wall"        # the user decides
+
+
 @pytest.mark.openfoam
 @pytest.mark.skipif(shutil.which("ideasUnvToFoam") is None, reason="needs OpenFOAM")
 def test_the_groups_of_a_gmsh_file_are_read(tmp_path):
