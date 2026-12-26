@@ -23,6 +23,9 @@ def next_steps(rev, analysis: dict, *, transient: bool = False, can_continue: bo
     if "Request" in bad:
         steps.append("Compare the inlet speed, the sizes and the fluid in the Setup tab with your description, correct them "
                      "and run again. The other checks judge a different flow from the one you asked for.")
+    if "Description" in bad:
+        steps.append("Change the description, or bring your own mesh, so that the case has what was left out (the red list in the "
+                     "Setup tab says how), and run again. The numbers of this result belong to a different flow.")
     if "Mesh size" in bad:
         steps.append("Check the size of the mesh: the app reads its coordinates as metres. Export it again in metres if needed.")
     crashed = "Run" in bad or "Convergence" in bad and any(w in bad["Convergence"].message for w in ("no final 'End'", "NaN"))

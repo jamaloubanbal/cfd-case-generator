@@ -161,6 +161,7 @@ def _checks(case_dir: Path) -> Review:
         unsettled[-1].message += (" Likely cause: the wake of the bluff body sheds vortices, so the flow has "
                          "no steady solution; use a transient solver (pimpleFoam).")
     inlet_speed = _check_request(r, case, analysis, description, case_dir)
+    _check_left_out(r, analysis)
     _check_size(r, case, analysis, description)
     _check_mass(r, case, t)
     _check_yplus(r, case, t, analysis, case_dir)
@@ -313,6 +314,19 @@ def _check_size(r: Review, case, analysis: dict, description: str) -> None:
         r.add("Mesh size", "warn", problem[0].upper() + problem[1:])
     elif any(found.values()):
         r.add("Mesh size", "pass", "The mesh has the pipe diameter of the description.")
+
+
+_COMPARED = ("**Speed and Reynolds number:**", "**Inlet speed:**")           # _check_request has the numbers themselves
+
+
+def _check_left_out(r: Review, analysis: dict) -> None:
+    """What the app said before the run that this case cannot represent: a good solution of another problem is not
+    the answer to the one asked."""
+    left_out = [str(u).replace("**", "") for u in analysis.get("unsupported") or []
+                if not str(u).startswith(_COMPARED)]
+    if left_out:
+        r.add("Description", "warn", "The case is not the one you described. " + " ".join(left_out)
+              + " The other checks only judge the case as it was run.")
 
 
 def _check_request(r: Review, case, analysis: dict, description: str, case_dir: Path) -> float | None:

@@ -7,7 +7,9 @@ import pytest
 
 from app.generators.inter_foam import InterFoamGenerator
 from app.generators.pimple_foam import PimpleFoamGenerator
-from app.obstacle_words import missing
+from app.next_steps import next_steps
+from app.obstacle_words import diamond_across, missing
+from app.review import Review, _check_left_out
 from app.run_request import stated_duration, wants_steady
 from app.sanitize import sanitize_analysis
 from app.validation import run_checks
@@ -106,3 +108,46 @@ def test_the_physics_checks_show_the_time_step_of_the_dam_break(tmp_path):
     used = float(re.search(r"^deltaT\s+([^;]+);", (tmp_path / "system/controlDict").read_text(), re.M)[1])
     shown = next(c for c in run_checks(clean) if c["title"] == "Time step")
     assert f"first time step is {used:.2g} s" in shown["detail"]
+
+
+# ── The size of a diamond, the sentence on the solver, the review ─────────────
+
+def _square(side, angle=45.0):
+    return {"length": 0.4, "height": 0.1, "obstacles": [{"shape": "rectangle", "center": [0.1, 0.05], "width": side, "height": side,
+                                                         "angle_deg": angle}]}
+
+
+@pytest.mark.parametrize("text, side, angle, corrected", [
+    ("around a diamond 2 cm across", 0.02, 45.0, True), ("around a diamond 2 cm across", 0.02 / 2 ** 0.5, 45.0, False),
+    ("a diamond-shaped obstacle (a square turned 45 degrees, 2 cm across from corner to corner)", 0.02, 45.0, True),
+    ("a diamond with sides of 2 cm", 0.02, 45.0, False), ("a square 2 cm across", 0.02, 0.0, False),
+    ("a diamond 10 cm from the inlet, 2 cm wide", 0.02, 45.0, False),                      # which length is which: left alone
+])
+def test_a_diamond_is_as_wide_as_described(text, side, angle, corrected):
+    given, notes = _square(side, angle), []
+    out = diamond_across(given, text, notes)["obstacles"][0]
+    assert out["width"] == out["height"] == pytest.approx(0.02 / 2 ** 0.5 if corrected else side)
+    assert bool(notes) is corrected and given == _square(side, angle)
+
+
+def test_the_sentence_on_the_solver_is_about_the_solver_used():
+    answer = _model_answer(PIMPLE_FOAM_ANALYSIS, geometry_type="backstep", solver_justification="Hence pimpleFoam is chosen.")
+    clean, _ = sanitize_analysis(answer, "Steady flow at 10 m/s over a step")
+    assert clean["solver"] == "simpleFoam" and "using simpleFoam instead of the transient pimpleFoam" in clean["solver_justification"]
+    again, _ = sanitize_analysis(clean, "Steady flow at 10 m/s over a step")
+    assert again["solver_justification"] == clean["solver_justification"]
+    kept, _ = sanitize_analysis(answer, "Flow at 10 m/s over a step")
+    assert kept["solver_justification"] == "Hence pimpleFoam is chosen."
+
+
+def test_a_good_result_of_another_problem_is_not_trustworthy(tmp_path):
+    rev = Review(tmp_path)
+    rev.add("Convergence", "pass", "Converged.")
+    _check_left_out(rev, {"unsupported": []})
+    assert rev.verdict == "trustworthy"
+    _check_left_out(rev, {"unsupported": ["**Speed and Reynolds number:** they disagree.",             # the "Request" check
+                                          "**Inlet speed:** the description gives a maximum speed."]})  # has both
+    assert rev.verdict == "trustworthy"
+    _check_left_out(rev, {"unsupported": ["**Obstacles:** the case has nothing in the flow."]})
+    assert rev.verdict == "questionable" and "Obstacles: the case has nothing in the flow." in rev.checks[-1].message
+    assert "what was left out" in next_steps(rev, {})[0]

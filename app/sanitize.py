@@ -88,6 +88,8 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
             f"Unsupported solver {solver!r}. Supported solvers: {', '.join(SOLVERS)}."
         )
 
+    model_solver = solver
+
     if a.get("turb_model") not in TURB_MODELS:
         notes.append(f"Unknown turbulence model {a.get('turb_model')!r} — using kEpsilon.")
         a["turb_model"] = "kEpsilon"
@@ -159,7 +161,7 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
     if a.get("geometry_type") == "shapes_2d":
         from app.shapes import ShapeError, validate
         try:
-            a["shapes"], _ = validate(a.get("shapes"))
+            a["shapes"], _ = validate(obstacle_words.diamond_across(a.get("shapes"), description, notes))
         except ShapeError as exc:
             raise AnalysisError(f"The obstacle layout cannot be meshed: {exc}.") from exc
     else:
@@ -347,6 +349,9 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
                      f"({_first_inlet_speed(a['boundary_conditions']):.4g} m/s).")
 
     a["is_transient"] = bool(a.get("is_transient", solver in ("pimpleFoam", "interFoam")))
+    if a["solver"] != model_solver:                      # the model's sentence still praises the solver it chose
+        a["solver_justification"] = next((n for n in reversed(notes) if a["solver"] in n and model_solver in n),
+                                         f"The app uses {a['solver']} instead of {model_solver}, the model's choice.")
     a["duration"] = run_request.stated_duration(description) if a["solver"] in ("pimpleFoam", "interFoam") else None
     if a["duration"]:
         notes.append(f"Simulated time: {a['duration']:g} s, as described.")

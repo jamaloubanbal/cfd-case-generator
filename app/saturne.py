@@ -351,7 +351,7 @@ def review(case_dir: Path):
 
 
 def _checks(case_dir: Path):
-    from app.review import _NO_FLOW, Review, _load_request
+    from app.review import _NO_FLOW, Review, _check_left_out, _load_request
     from app.sanitize import stated_speed
 
     resu = case_dir / "RESU" / RUN_ID
@@ -393,6 +393,7 @@ def _checks(case_dir: Path):
         r.add("Request", "pass" if ok else "fail",
               f"Inlet speed {speed:.4g} m/s, description says {want:g} m/s.")
     r.facts["inlet_speed"] = speed
+    _check_left_out(r, analysis)
 
     flows = mass_flows(log)
     inflow = -sum(v for v in flows.values() if v < 0)

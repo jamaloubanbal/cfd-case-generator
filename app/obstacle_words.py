@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import math
 import re
 
 _COUNT = {"a": 1, "an": 1, "one": 1, "the": 1, "single": 1, "two": 2, "both": 2, "three": 3, "four": 4, "five": 5, "six": 6,
@@ -37,6 +39,29 @@ def named(description: str | None) -> list[tuple[str, str, int]]:
             n = out[single][2] + 1
         out[single] = (words, kind, max(n, out.get(single, ("", "", 0))[2]))
     return list(out.values())
+
+
+_SIZE = r"(?P<n>\d+(?:\.\d+)?)\s*(?P<unit>mm|cm|m)\b"
+_METRES = {"mm": 1e-3, "cm": 1e-2, "m": 1.0}
+_ACROSS = re.compile(rf"\b(?:diamond|rhombus)\b(?:[^.;\d]|\d+\s*(?:°|deg)){{0,60}}?{_SIZE}\s*(?:across|wide|in width|(?:from )?(?:corner|tip)[- ]to[- ](?:corner|tip))", re.I)
+
+
+def diamond_across(shapes: dict | None, description: str | None, notes: list[str]) -> dict | None:
+    """A diamond "2 cm across" measures that from corner to corner; small models make it the side, 1.4 times too large."""
+    sizes = {float(m["n"]) * _METRES[m["unit"].lower()] for m in _ACROSS.finditer(description or "")}
+    if len(sizes) != 1 or not isinstance(shapes, dict) or not isinstance(shapes.get("obstacles"), list):
+        return shapes
+    across, out = sizes.pop(), copy.deepcopy(shapes)
+    for ob in out["obstacles"]:
+        try:
+            turned = ob["shape"] == "rectangle" and abs(float(ob["angle_deg"]) % 90 - 45) < 1
+            if turned and all(abs(float(ob[k]) / across - 1) < 0.02 for k in ("width", "height")):
+                ob["width"] = ob["height"] = across / math.sqrt(2)
+                notes.append(f"The diamond is {across * 100:g} cm across from corner to corner, as described "
+                             f"(the model made each side {across * 100:g} cm).")
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
 
 
 def missing(analysis: dict, description: str | None) -> str | None:

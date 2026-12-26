@@ -109,6 +109,8 @@ flowchart LR
    - bodies in the flow that the description names (cylinders, a diamond, a building, a sphere…) but the case leaves out
      are in that red list too, with the advice to give the place and the size of each
      ([`obstacle_words.py`](../app/obstacle_words.py))
+   - a diamond given as so much "across" (or from corner to corner) has that size between opposite corners, also when the
+     model took it for the side
    - a steady flow asked for ("steady", "steady-state") replaces the transient pimpleFoam by simpleFoam, except behind
      bluff bodies, whose wake may never be steady ([`run_request.py`](../app/run_request.py))
    - a simulated time written in the description ("simulate 2 s", "end time 0.5 s") becomes the end time of a transient
@@ -568,6 +570,7 @@ judges a case after it has run, from its results and the request saved with it
 | Check | How |
 |---|---|
 | Request | Inlet speed read from `0/U`, Re and Mach computed from it, against the speed (m/s, cm/s, mm/s, km/h, ft/s, mph or knots), Re or Mach stated in the description |
+| Description | What the app said before the run that the case cannot represent (a body left out, a missing inlet, …): a warning, so such a result is at best "questionable" |
 | Convergence | Steady: residual control met, or final residuals; transient: final Courant number |
 | Steady flow | Steady runs that stop at `endTime`: the change of the velocity between the last two saved results; a warning above 1 % per 100 iterations. All steady runs, also those that met their residual targets: the change still to come if the run went on for as many iterations again, estimated from how fast the changes between the last three saved results die out or, where the flow swings while it settles, from how fast the residuals fell over the last third of the run; a warning above 5 % of the velocity, or of the temperature range in buoyant flow. Small residuals alone do not exclude a slow drift. The estimate needs three saved results; in nine test cases 9 in 10 were within a factor of about 2 of what came ([`drift.py`](../app/postprocess/drift.py)) |
 | Mass balance | Net `phi` through the open boundaries, as a fraction of the inflow |
