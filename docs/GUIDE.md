@@ -106,6 +106,13 @@ flowchart LR
    - what the case cannot represent (a geometry feature, an extra inlet or outlet, a viscosity law, LES, a transient
      request on a steady solver) is listed in red before the run, which then needs a
      confirmation. With your own mesh or STL file, only what that geometry lacks is listed
+   - bodies in the flow that the description names (cylinders, a diamond, a building, a sphere…) but the case leaves out
+     are in that red list too, with the advice to give the place and the size of each
+     ([`obstacle_words.py`](../app/obstacle_words.py))
+   - a steady flow asked for ("steady", "steady-state") replaces the transient pimpleFoam by simpleFoam, except behind
+     bluff bodies, whose wake may never be steady ([`run_request.py`](../app/run_request.py))
+   - a simulated time written in the description ("simulate 2 s", "end time 0.5 s") becomes the end time of a transient
+     case; without one the app chooses it. On a steady solver it is reported as not represented
    - geometry that does not fit its domain
    - inlet velocities that do not point into the domain
    - an inlet speed that is zero or missing: the speed of the description is used, else the AI's
@@ -758,6 +765,8 @@ app/
 ├── saturne.py              # code_saturne backend (SALOME meshes)
 ├── mesh_import.py          # SALOME (.unv) mesh import and boundary-role mapping
 ├── heated_cavity.py        # natural convection: sizes, temperatures and hot side from the text
+├── obstacle_words.py       # bodies in the flow the text names, against those the case has
+├── run_request.py          # a steady flow or a simulated time asked for in the text
 ├── mesh_slice.py           # Imported slices around an axis: wedge patches
 ├── editor.py               # parameter-editor overrides → analysis
 ├── validation.py           # physics checks (Re, Ma, y+, CFL, resolution)

@@ -102,6 +102,8 @@ class PimpleFoamGenerator(BaseCaseGenerator):
         else:
             end_time = self._round_to_sig(max(10.0 * t_char, 2.0 * t_flow), 2)
 
+        end_time = analysis.get("duration") or end_time
+
         # Write interval: ~50 snapshots
         write_interval = max(1, int(end_time / delta_t / 50))
 

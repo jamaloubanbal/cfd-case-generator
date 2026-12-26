@@ -42,6 +42,8 @@ def test_extra_openings_are_reported(geometry, text, n):
     ("channel", "Vertical channel, inlet at the bottom and outlet at the top.", 1),
     ("channel", "both inlet and outlet are 5 cm high", 1), ("channel", "The channel is 1 m long.", 2),
     ("t_junction", "two inlets, water enters from the side branch", 2),
+    ("shapes_2d", "a cylinder centred 20 cm from the inlet and 5 cm above the bottom wall", 2),
+    ("backstep", "a step 0.4 m downstream of the inlet on the bottom wall", 2),
     ("plume", "hot air is blown from a vent in the floor", 1), ("imported_mesh", "two inlets and two outlets", 2),
 ])
 def test_ordinary_descriptions_are_not(geometry, text, n):

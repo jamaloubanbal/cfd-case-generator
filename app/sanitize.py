@@ -19,7 +19,7 @@ import re
 from typing import Any
 
 from app.schema import GEOMETRIES, GEOMETRY_PARAM_KEYS, SOLVERS, TURB_MODELS
-from app import heated_cavity, inlet_profile
+from app import heated_cavity, inlet_profile, obstacle_words, run_request
 from app.naming import is_inlet_name
 
 
@@ -91,6 +91,13 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
     if a.get("turb_model") not in TURB_MODELS:
         notes.append(f"Unknown turbulence model {a.get('turb_model')!r} — using kEpsilon.")
         a["turb_model"] = "kEpsilon"
+
+    # A steady flow asked for: small models choose the transient solver for a step or a bend.  Behind bluff bodies the
+    # wake may never be steady: the model's choice stays.
+    if solver == "pimpleFoam" and a.get("geometry_type") not in (*_SHEDDING_RE, "shapes_2d") and run_request.wants_steady(description):
+        notes.append("The description asks for a steady flow — using simpleFoam instead of the transient pimpleFoam.")
+        solver = a["solver"] = "simpleFoam"
+        a["is_transient"] = False
 
     # Solver/geometry conflicts.  The cavity and dam-break geometries only make sense for
     # natural convection and free-surface flow, so when one of them is chosen the geometry
@@ -340,6 +347,9 @@ def sanitize_analysis(analysis: Any, description: str | None = None,
                      f"({_first_inlet_speed(a['boundary_conditions']):.4g} m/s).")
 
     a["is_transient"] = bool(a.get("is_transient", solver in ("pimpleFoam", "interFoam")))
+    a["duration"] = run_request.stated_duration(description) if a["solver"] in ("pimpleFoam", "interFoam") else None
+    if a["duration"]:
+        notes.append(f"Simulated time: {a['duration']:g} s, as described.")
     a["warnings"] = [str(w) for w in (a.get("warnings") or []) if w]
     if a.pop("_own_geometry"):
         a["geometry_type"] = own_geometry
@@ -625,6 +635,9 @@ def unsupported_requests(a: dict, description: str | None) -> list[str]:
                    f"{a['solver']} is steady"
                    + (" (there is no transient buoyant solver yet)." if a["solver"] == "buoyantSimpleFoam"
                       else "."))
+    elif steady and run_request.stated_duration(text):
+        out.append(f"**Time dependence:** the description gives a simulated time of {run_request.stated_duration(text):g} s, but "
+                   f"{a['solver']} computes the steady flow, not how it develops.")
     return out
 
 
@@ -673,6 +686,10 @@ _ENTERS_ELSEWHERE = re.compile(
     r"\b(?:below|bottom|floor|above|top|ceiling|roof|side)\b[^.;]*\b(?:inlet|inflow|enters?|blown|injected|supplied)\b", re.I)
 
 
+# "10 cm from the inlet and 5 cm above the bottom wall" places a body; it is no inlet at the bottom
+_PLACED_FROM_INLET = re.compile(r"\d\s*(?:mm|cm|m|D|H)\s+(?:away\s+|downstream\s+)?(?:from|of|behind|after)\s+(?:the\s+)?inlet\b", re.I)
+
+
 def _extra_openings(a: dict, text: str) -> list[str]:
     """Inlets or outlets asked for that the chosen geometry has no place for (they are left out)."""
     from app.generators.base import GEOMETRY_PATCHES
@@ -682,7 +699,7 @@ def _extra_openings(a: dict, text: str) -> list[str]:
     has = [p["role"] for p in GEOMETRY_PATCHES.get(geometry, GEOMETRY_PATCHES["channel"])].count("inlet")
     named = sum(is_inlet_name(bc.get("patch_name")) for bc in a.get("boundary_conditions") or [])
     asked = {"inlet": bool((_THIRD_INLET if has > 1 else _EXTRA["inlet"]).search(text)
-                           or (named > max(has, 1) and _ENTERS_ELSEWHERE.search(text))),
+                           or (named > max(has, 1) and _ENTERS_ELSEWHERE.search(_PLACED_FROM_INLET.sub("", text)))),
              "outlet": bool(_EXTRA["outlet"].search(text))}
     count = {"inlet": {0: "no inlet", 1: "one inlet"}.get(has, f"{has} inlets"), "outlet": "one outlet at most"}
     return [f"**Extra {kind}:** the description asks for more {kind}s than the '{geometry}' geometry has "
@@ -706,7 +723,10 @@ def _scope_mismatches(a: dict, text: str, own_mesh: bool) -> list[str]:
     if _THREE_D.search(text) and not _TWO_D.search(text):
         out.append(f"**Dimensions:** the description asks for a 3-D flow; the built-in "
                    f"'{geometry}' geometry is 2-D (one cell thick). Import a 3-D mesh to model it.")
-    if geometry in _NO_OBSTACLE and _OBSTACLE_WORDS.search(text):
+    left_out = obstacle_words.missing(a, text)
+    if left_out:
+        out.append(left_out)
+    elif geometry in _NO_OBSTACLE and _OBSTACLE_WORDS.search(text):
         out.append(f"**Geometry:** the description has an obstacle or body, but the "
                    f"'{geometry}' geometry has none.")
     if _DUCT_WORDS.search(text):

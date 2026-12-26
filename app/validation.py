@@ -113,7 +113,7 @@ def run_checks(analysis: dict) -> list[dict]:
 
     # ── 4. Courant number (transient solvers only) ───────────────────────────
     if is_transient:
-        checks.append(_check_cfl(inlet_speed, mp))
+        checks.append(_check_free_surface_step(char_len, mp) if solver == "interFoam" else _check_cfl(inlet_speed, mp))
 
     # ── 5. Mesh resolution adequacy ─────────────────────────────────────────
     checks.append(_check_resolution(mp, Re))
@@ -339,6 +339,14 @@ def _check_cfl(inlet_speed: float, mp: dict) -> dict:
         "PIMPLE outer correctors allow CFL > 1 — adjust nOuterCorrectors in "
         "system/fvSolution if needed.",
     )
+
+
+def _check_free_surface_step(char_len: float, mp: dict) -> dict:
+    """The water falls from rest: no inlet speed gives the time step, the speed of a gravity wave does."""
+    from app.generators.inter_foam import InterFoamGenerator
+    step = InterFoamGenerator.first_time_step(char_len, mp["domain_x"] / mp["nx"])
+    return _r("ok", "Time step",
+              f"The first time step is {step:.2g} s; the solver then adapts it so that the Courant number stays below 0.5.")
 
 
 def _check_resolution(mp: dict, Re) -> dict:

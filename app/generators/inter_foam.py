@@ -84,10 +84,8 @@ class InterFoamGenerator(BaseCaseGenerator):
 
         # Time-stepping: gravity wave speed ~ sqrt(g*h)
         g = 9.81
-        wave_speed = math.sqrt(g * char_len)
-        cell_size = domain_x / nx
-        delta_t = self._round_sig(0.3 * cell_size / max(wave_speed, 1e-3), 2)
-        end_time = self._round_sig(10.0 * math.sqrt(char_len / g), 2)
+        delta_t = self.first_time_step(char_len, domain_x / nx)
+        end_time = analysis.get("duration") or self._round_sig(10.0 * math.sqrt(char_len / g), 2)
         write_interval = max(1, int(end_time / delta_t / 50))
 
         # Determine alpha.water at inlet
@@ -120,6 +118,11 @@ class InterFoamGenerator(BaseCaseGenerator):
         )
         self._build_geometry_extra(ctx["geometry_type"], analysis, ctx)
         return ctx
+
+    @classmethod
+    def first_time_step(cls, char_len: float, cell_size: float) -> float:
+        """0.3 cells per step at the gravity wave speed sqrt(g h); the solver adapts it afterwards."""
+        return cls._round_sig(0.3 * cell_size / max(math.sqrt(9.81 * char_len), 1e-3), 2)
 
     @staticmethod
     def _round_sig(x: float, sig: int) -> float:
