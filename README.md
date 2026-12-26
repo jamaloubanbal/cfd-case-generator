@@ -40,13 +40,12 @@ or two on the shared server, larger ones are better run locally).
   and shows every correction. When the description asks for something the generator cannot
   represent, it says so in red before anything runs.
 - **Generates complete OpenFOAM cases:** 5 solvers (steady/transient incompressible,
-  compressible, natural convection and plumes, free surface), 11 meshed geometries plus STL import
+  compressible, natural convection, free surface), 11 meshed geometries plus STL import
   and **channels with obstacles described in words** (diamonds, several bodies, polygons; meshed
   with gmsh from a checked spec, no LLM-written code),
   laminar or RANS, serial or parallel runs. Among them: lid-driven cavities, flat-plate boundary
-  layers with a free-stream far field, axisymmetric buoyant plumes (with Sutherland's viscosity
-  law when asked), and **rough walls**: "a commercial steel pipe" or "roughness 0.5 mm" sets
-  sand-grain roughness for rough wall functions. Wall cells are sized so that wall functions
+  layers with a free-stream far field, and **rough walls**: "a commercial steel pipe" or
+  "roughness 0.5 mm" sets sand-grain roughness for rough wall functions. Wall cells are sized so that wall functions
   see their intended y⁺ (or kept above the roughness). Inlets are uniform or **fully developed**
   ("a fully developed profile at the inlet").
 - **Uses your own geometry:** import a mesh made in **SALOME** (.unv). Its boundary groups,
@@ -94,11 +93,6 @@ cell by cell from the results ([inputs](examples), [script](scripts/make_gallery
 |:-:|:-:|
 | <img src="docs/gallery/dam_break.gif" width="420"><br>**Dam break**, interFoam (VOF)<br><sub>"A column of water 0.36 m wide and 0.3 m high collapses under gravity into a dry tank…"</sub> | <img src="docs/gallery/backward_facing_step.png" width="420"><br>**Backward-facing step**, simpleFoam + k-ω SST<br><sub>"Turbulent air flow at 10 m/s over a backward-facing step 10 cm high…"; black line: edge of the recirculation zone</sub> |
 | <img src="docs/gallery/compressible_backstep.png" width="420"><br>**Mach 0.5 flow over a step**, rhoSimpleFoam + k-ω SST<br><sub>"Compressible air flow at 170 m/s (Mach 0.5)… over a backward-facing step"; converged, judged trustworthy by the result reviewer</sub> | <img src="docs/gallery/t_junction_mixing.png" width="420"><br>**T-junction**, simpleFoam + k-ε<br><sub>"Water at 0.5 m/s… meets a side branch"; the merged stream doubles in speed</sub> |
-
-<p align="center"><img src="docs/gallery/hot_air_plume.png" alt="Temperature of a hot-air plume rising from a vent" width="620"><br>
-<b>Hot-air plume</b>, buoyantSimpleFoam + k-ω SST, axisymmetric wedge<br>
-<sub>"A hot air plume: air at 500 K rises from a round vent of 4 cm radius at 0.5 m/s into still air at 293 K…
-Air viscosity follows Sutherland's law"</sub></p>
 
 <p align="center"><img src="docs/gallery/obstacles_diamond_cylinder.gif" alt="Vortex streets behind a diamond and a cylinder in a channel" width="760"><br>
 <b>Obstacles described in words</b>, pimpleFoam (laminar), geometry meshed with gmsh<br>
