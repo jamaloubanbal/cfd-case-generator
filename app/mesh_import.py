@@ -165,6 +165,14 @@ def _flat_side(n: np.ndarray, n_cells: int) -> bool:
     return both > n_cells - 0.5 if len(n) == n_cells else both < 0.5
 
 
+def _gmsh_groups(unv: Path) -> None:
+    """Gmsh writes its groups as dataset 2477, which ideasUnvToFoam skips; it reads 2467, the same record layout."""
+    data = unv.read_bytes()
+    read = re.sub(rb"(?m)^( *-1[ \r]*\n *)2477(?=[ \r]*$)", rb"\g<1>2467", data) if b"2477" in data else data
+    if read != data:
+        unv.write_bytes(read)
+
+
 def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
     """Convert a .unv file to an OpenFOAM polyMesh in a temporary directory and describe it."""
     if not shutil.which("ideasUnvToFoam"):
@@ -177,6 +185,7 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         src.write_bytes(unv)
     else:
         shutil.copy(unv, src)
+    _gmsh_groups(src)
     proc = subprocess.run(["ideasUnvToFoam", src.name], cwd=work, capture_output=True, text=True)
     boundary = work / "constant" / "polyMesh" / "boundary"
     if proc.returncode != 0 or not boundary.exists():
@@ -209,8 +218,8 @@ def import_unv(unv: str | Path | bytes, name: str = "mesh") -> ImportedMesh:
         notes.append("OpenFOAM cannot read a group name that starts with a digit: " + ", ".join(
             f"'{old}' is now '{new}'" for new, old in renamed.items()) + ".")
     if "defaultFaces" in case.boundary:
-        notes.append("Some boundary faces belong to no SALOME group; they were put in 'defaultFaces'. "
-                     "Give every boundary a group in SALOME, or assign 'defaultFaces' a role.")
+        notes.append("Some boundary faces belong to no group of the mesh; they were put in 'defaultFaces'. "
+                     "Give every boundary a group in SALOME (a physical surface in Gmsh), or assign 'defaultFaces' a role.")
     bbox = (*pts.min(axis=0), *pts.max(axis=0))
     bbox = (bbox[0], bbox[3], bbox[1], bbox[4], bbox[2], bbox[5])
     return ImportedMesh(work / "constant" / "polyMesh", patches, case.n_cells,

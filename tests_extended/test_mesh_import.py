@@ -155,3 +155,16 @@ def test_agent_clean_keeps_an_imported_mesh(tmp_path: Path):
     (tmp_path / "system" / "blockMeshDict").write_text("")
     clean(tmp_path)
     assert not (tmp_path / "constant" / "polyMesh").exists()
+
+
+@pytest.mark.openfoam
+@pytest.mark.skipif(shutil.which("ideasUnvToFoam") is None, reason="needs OpenFOAM")
+def test_the_groups_of_a_gmsh_file_are_read(tmp_path):
+    """Gmsh numbers the block of the groups 2477, not 2467: every face ended up in 'defaultFaces'."""
+    salome = (Path(__file__).parent.parent / "examples/meshes/l_duct.unv").read_text()
+    gmsh = salome.replace("\n  2467\n", "\n  2477\n")
+    assert gmsh != salome
+    (tmp_path / "gmsh.unv").write_text(gmsh)
+    want, got = import_unv(Path(__file__).parent.parent / "examples/meshes/l_duct.unv"), import_unv(tmp_path / "gmsh.unv")
+    assert [(p.name, p.n_faces) for p in got.patches] == [(p.name, p.n_faces) for p in want.patches]
+    assert len(got.patches) > 1 and (tmp_path / "gmsh.unv").read_text() == gmsh      # the user's file stays as it is

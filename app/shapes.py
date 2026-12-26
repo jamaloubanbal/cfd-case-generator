@@ -297,8 +297,6 @@ def mesh(spec: dict, work: Path, target_cells: int = 40_000, wall_y1: float = fl
     if r.returncode != 0 or not unv.exists():
         err = next((ln for ln in (r.stderr + r.stdout).splitlines() if "Error" in ln), r.stderr[-300:])
         raise ShapeError(f"gmsh could not mesh the geometry: {err.strip()}")
-    # gmsh writes the groups as dataset 2477; ideasUnvToFoam reads 2467 (same record layout)
-    unv.write_text(unv.read_text().replace("\n  2477\n", "\n  2467\n"))
     m = import_unv(unv, "shapes")
     _check_size(m.n_cells)
     return m

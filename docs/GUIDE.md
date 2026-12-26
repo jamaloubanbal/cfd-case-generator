@@ -231,6 +231,9 @@ geometry ([`app/mesh_import.py`](../app/mesh_import.py)).
    `frontAndBack` (role *empty*), or each side in its own group.
 4. Export: *File → Export → UNV*.
 
+**In Gmsh:** name every boundary with a *physical surface* and the fluid with a *physical volume*, and save with
+`gmsh my_mesh.geo -3 -format unv -o my_mesh.unv`.
+
 **In the app:**
 - **Web app:** at the top of the Setup tab, set *Geometry* to *My SALOME mesh*, upload the `.unv`, describe the flow and click
   *Analyse*. What is chosen there is what runs: with *From my text*, a loaded mesh is kept but not used, and after a
