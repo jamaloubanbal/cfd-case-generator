@@ -187,6 +187,7 @@ def review_case(name: str) -> dict:
     write_report(rev)
     return {"verdict": rev.verdict,
             "checks": [{"name": c.name, "status": c.status, "message": c.message} for c in rev.checks],
+            "next_steps": rev.steps,
             "facts": {k: v for k, v in rev.facts.items() if isinstance(v, (int, float, str, bool))}}
 
 

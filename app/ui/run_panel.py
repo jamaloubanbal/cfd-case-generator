@@ -275,15 +275,17 @@ def _show_review(case_dir: Path, quick: bool, review_fn=None) -> None:
     rev = st.session_state.get("run_review")
     if rev is None or rev.case_dir != case_dir:
         try:
-            rev = st.session_state["run_review"] = (review_fn or review)(case_dir)
+            rev = st.session_state["run_review"] = review_fn(case_dir) if review_fn else review(case_dir, quick)
         except Exception as exc:
             st.caption(f"Result review not available ({type(exc).__name__}: {exc}).")
             return
     st.markdown(f"**Result review: {rev.verdict}**"
                 + (" — the run was shortened, so convergence is not expected." if quick else ""))
     st.table([{"": _REVIEW_ICON[c.status], "Check": c.name, "Result": c.message} for c in rev.checks])
+    if rev.steps:
+        st.markdown("**What to do next**\n\n" + "\n".join(f"- {s}" for s in rev.steps))
     backend = st.session_state.get("backend")
-    if rev.explanation is None and st.button("Explain the result and suggest improvements (LLM)",
+    if rev.explanation is None and st.button("Explain the result in plain words (LLM)",
                                              key="btn_review_explain"):
         with st.spinner("Asking the LLM to judge the result…"):
             try:
@@ -295,5 +297,3 @@ def _show_review(case_dir: Path, quick: bool, review_fn=None) -> None:
         write_report(rev)
     if rev.explanation:
         st.info(rev.explanation["summary"])
-        for s in rev.explanation["suggestions"]:
-            st.markdown(f"- {s}")

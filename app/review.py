@@ -14,7 +14,7 @@ suit. ``review(case_dir)`` reads the results and computes, in Python:
 * **field sanity**: NaN, velocities far above the inflow, negative k, alpha out of [0, 1].
 
 ``explain(review, …)`` then asks an LLM (optional) for a verdict, a plain-language
-explanation and concrete suggestions. ``write_report`` saves both to ``review.md``.
+explanation.  What to do next comes from ``next_steps.py``, not from the LLM.  ``write_report`` saves it all to ``review.md``.
 
 The request is read from ``cfdgen_analysis.json``, which the CLI and the web app save in
 every generated case (``save_request``).
@@ -59,7 +59,8 @@ class Review:
     case_dir: Path
     checks: list[Check] = field(default_factory=list)
     facts: dict = field(default_factory=dict)
-    explanation: dict | None = None        # LLM: verdict, summary, suggestions
+    explanation: dict | None = None        # LLM: verdict, summary
+    steps: list[str] = field(default_factory=list)        # what to do next (next_steps.py)
 
     @property
     def verdict(self) -> str:
@@ -114,12 +115,26 @@ def _last_float(pattern: str, text: str) -> float | None:
 
 # ── The review ───────────────────────────────────────────────────────────────
 
-def review(case_dir: str | Path) -> Review:
-    """Deterministic review of a case that has run."""
+def review(case_dir: str | Path, quick: bool = False) -> Review:
+    """Deterministic review of a case that has run (*quick*: it was shortened on purpose)."""
+    from app.agent import continue_from
+    from app.next_steps import next_steps
+
+    r = _checks(Path(case_dir))
+    analysis, _ = _load_request(r.case_dir)
+    transient = r.facts.get("solver") in _TRANSIENT or bool(analysis.get("is_transient"))
+    try:
+        can_continue = continue_from(r.case_dir) is not None
+    except (OSError, ValueError, KeyError):
+        can_continue = False
+    r.steps = next_steps(r, analysis, transient=transient, can_continue=can_continue, quick=quick)
+    return r
+
+
+def _checks(case_dir: Path) -> Review:
     from app.postprocess import FoamCase
     from app.log_parser import parse_foam_log
 
-    case_dir = Path(case_dir)
     r = Review(case_dir)
     analysis, description = _load_request(case_dir)
     app = _application(case_dir)
@@ -605,20 +620,31 @@ EXPLAIN_SCHEMA = {
     "properties": {
         "verdict": {"type": "string", "enum": list(_VERDICT.values())},
         "summary": {"type": "string"},
-        "suggestions": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["verdict", "summary", "suggestions"],
+    "required": ["verdict", "summary"],
     "additionalProperties": False,
 }
 
 _EXPLAIN_SYSTEM = (
     "You are a senior CFD engineer reviewing an OpenFOAM result for a user who is not a CFD "
-    "expert. You get the user's request, the case settings and automatic checks computed from "
-    "the results. Give a verdict (trustworthy, questionable or unreliable), a short plain-language "
-    "summary of what the simulation shows and how far it can be trusted (3–5 sentences), and at "
-    "most 4 concrete, actionable suggestions (settings to change, with values). Rely on the "
-    "checks; do not invent numbers that are not given."
+    "expert. You get the user's request, the case settings, automatic checks computed from "
+    "the results and the next steps the user already sees. Give a verdict (trustworthy, questionable "
+    "or unreliable) and a short plain-language summary of what the simulation shows and how far it "
+    "can be trusted (3–5 sentences). Rely on the checks: one with status pass or info is not a "
+    "problem, one with warn or fail always lowers the trust. "
+    "Do not invent numbers that are not given. Say what is wrong, not what to change: the next steps cover "
+    "that, and nothing you write may contradict them (never mention a finer mesh, for example, unless they do)."
 )
+
+
+_SHARES = {"velocity_change_per_100_iterations", "estimated_change_to_come", "velocity", "temperature", "mass_imbalance",
+           "separated_wall_share", "difference", "last_change"}
+
+
+def _in_percent(facts: dict) -> dict:
+    """The facts with shares written as percentages: a model read 0.0124 as 0.0124 %."""
+    return {k: _in_percent(v) if isinstance(v, dict) else
+            f"{100 * v:.3g} %" if k in _SHARES and isinstance(v, (int, float)) else v for k, v in facts.items()}
 
 
 def explain(rev: Review, backend: str, model: str | None = None, api_key: str | None = None,
@@ -632,13 +658,13 @@ def explain(rev: Review, backend: str, model: str | None = None, api_key: str | 
     payload = {
         "request": description,
         "settings": {k: analysis.get(k) for k in keep if k in analysis},
-        "results": rev.facts,
+        "results": _in_percent(rev.facts),
         "checks": [{"check": c.name, "status": c.status, "detail": c.message} for c in rev.checks],
+        "next_steps": rev.steps,
     }
     out = ask_json(_EXPLAIN_SYSTEM, json.dumps(payload, indent=1, default=str), EXPLAIN_SCHEMA,
                    backend=backend, model=model, api_key=api_key, base_url=base_url)
-    rev.explanation = {"verdict": out.get("verdict"), "summary": str(out.get("summary", "")),
-                       "suggestions": [str(s) for s in (out.get("suggestions") or [])][:4]}
+    rev.explanation = {"verdict": out.get("verdict"), "summary": str(out.get("summary", ""))}
     return rev.explanation
 
 
@@ -650,10 +676,10 @@ _ICON = {"pass": "✔", "info": "ℹ", "warn": "⚠", "fail": "✘"}
 def to_markdown(rev: Review) -> str:
     lines = [f"# Result review — {rev.verdict}", "", "| | Check | Result |", "|---|---|---|"]
     lines += [f"| {_ICON[c.status]} | {c.name} | {c.message} |" for c in rev.checks]
+    if rev.steps:
+        lines += ["", "## What to do next", ""] + [f"- {s}" for s in rev.steps]
     if rev.explanation:
         lines += ["", "## Explanation", "", rev.explanation["summary"]]
-        if rev.explanation["suggestions"]:
-            lines += ["", "## Suggestions", ""] + [f"- {s}" for s in rev.explanation["suggestions"]]
     lines += ["", "<details><summary>Numbers</summary>", "", "```json",
               json.dumps(rev.facts, indent=2), "```", "</details>", ""]
     return "\n".join(lines)
@@ -669,7 +695,9 @@ def print_review(rev: Review, out=print) -> None:
     out(f"Result review: {rev.verdict.upper()}")
     for c in rev.checks:
         out(f"  {_ICON[c.status]} {c.name}: {c.message}")
+    if rev.steps:
+        out("What to do next:")
+        for s in rev.steps:
+            out(f"  → {s}")
     if rev.explanation:
         out("  " + rev.explanation["summary"])
-        for s in rev.explanation["suggestions"]:
-            out(f"  → {s}")

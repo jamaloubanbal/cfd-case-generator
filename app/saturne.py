@@ -341,10 +341,19 @@ def field_ranges(log: str) -> dict[str, tuple[float, float]]:
 
 def review(case_dir: Path):
     """Judge a code_saturne result with the same verdicts as the OpenFOAM reviewer."""
+    from app.next_steps import next_steps
+    from app.review import _load_request
+
+    r = _checks(Path(case_dir))
+    analysis, _ = _load_request(r.case_dir)
+    r.steps = next_steps(r, analysis, transient=analysis.get("solver") == "pimpleFoam", openfoam=False)
+    return r
+
+
+def _checks(case_dir: Path):
     from app.review import _NO_FLOW, Review, _load_request
     from app.sanitize import stated_speed
 
-    case_dir = Path(case_dir)
     resu = case_dir / "RESU" / RUN_ID
     r = Review(case_dir)
     analysis, description = _load_request(case_dir)

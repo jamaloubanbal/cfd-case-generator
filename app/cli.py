@@ -234,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--model", help="model id for --backend")
     rv = sub.add_parser("review", help="judge the results of a case that has run")
     rv.add_argument("case_dir")
-    rv.add_argument("--backend", help="LLM that explains the result and suggests improvements "
+    rv.add_argument("--backend", help="LLM that explains the result in plain words "
                                       "(default: checks only)")
     rv.add_argument("--model", help="model id for --backend")
     args = ap.parse_args(argv)

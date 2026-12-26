@@ -571,12 +571,13 @@ judges a case after it has run, from its results and the request saved with it
 
 The verdict is *trustworthy* (all pass), *questionable* (a warning) or *unreliable* (a
 failure). With `--backend`, an LLM receives the checks and key numbers and returns a verdict
-(which can only be stricter), a plain-language explanation and up to 4 suggestions. The
-report is saved to `review.md`.
+(which can only be stricter) and a plain-language explanation. What to do next for each check that
+does not pass comes from the app itself ([`next_steps.py`](../app/next_steps.py)), not from the LLM, so it
+never changes the problem that was asked for. The report is saved to `review.md`.
 
 ```bash
 cfdgen review my_case/                       # checks only
-cfdgen review my_case/ --backend gemini      # plus the LLM's explanation and suggestions
+cfdgen review my_case/ --backend gemini      # plus the LLM's explanation
 ```
 
 `--run` and `--fix` review the case automatically after it runs (`describe` uses its LLM for

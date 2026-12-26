@@ -70,8 +70,8 @@ or two on the shared server, larger ones are better run locally).
   whose `setup.xml` is written through code_saturne's own model layer, then run and judged.
 - **Judges the result:** after a run, a result reviewer checks that the simulation matches the
   request (speed, Re, Mach), converged, conserves mass, has a suitable wall y⁺ and sane fields,
-  and gives a verdict (trustworthy, questionable or unreliable). An LLM can explain the
-  verdict and suggest improvements. `cfdgen review case/ --backend gemini`
+  and gives a verdict (trustworthy, questionable or unreliable). It says what to do
+  next where a check does not pass, and an LLM can explain the verdict. `cfdgen review case/ --backend gemini`
 - **Works from AI assistants:** an [MCP](https://modelcontextprotocol.io) server lets Claude,
   Cursor or any MCP client write the setup, generate, run and review cases. The assistant
   gets no shortcut: its setup goes through the same sanitiser, and runs use the rule-based
