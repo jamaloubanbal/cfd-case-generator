@@ -151,7 +151,8 @@ def _checks(case_dir: Path) -> Review:
     r.facts.update(solver=app, latest_time=float(t), cells=case.n_cells)
     transient = app in _TRANSIENT or bool(analysis.get("is_transient"))
 
-    _check_convergence(r, log, transient, parse_foam_log(log), _idle_components(case, t))
+    _check_convergence(r, log, transient, parse_foam_log(log), _idle_components(case, t),
+                       _planned_end(case_dir))
     if not transient and r.checks[-1].status != "fail":
         if "converged in" not in r.checks[-1].message:
             _check_settled(r, case, t)
@@ -189,8 +190,14 @@ def idle_components(U) -> set[str]:
     return {f"U{c}" for i, c in enumerate("xyz") if float(np.abs(U[:, i]).max()) < 1e-3 * scale}
 
 
+def _planned_end(case_dir: Path) -> float | None:
+    control = case_dir / "system" / "controlDict"
+    end = re.search(r"^\s*endTime\s+([\d.eE+-]+)\s*;", control.read_text(errors="replace"), re.M) if control.exists() else None
+    return float(end[1]) if end else None
+
+
 def _check_convergence(r: Review, log: str, transient: bool, parsed: dict,
-                       idle: set[str] = frozenset()) -> None:
+                       idle: set[str] = frozenset(), planned_end: float | None = None) -> None:
     finished = bool(re.search(r"^End\s*$", log, re.M))
     # pcorr only corrects the fluxes of moving or two-phase cases, at the start or the restart of a run
     final = {f: v[-1] for f, v in parsed["residuals"].items() if v and f not in idle and not f.startswith("pcorr")}
@@ -206,6 +213,8 @@ def _check_convergence(r: Review, log: str, transient: bool, parsed: dict,
         r.add("Convergence", "fail", "Residuals became NaN or infinite.")
         return
     worst_f, worst = max(final.items(), key=lambda kv: kv[1], default=("", 0.0))
+    last = parsed["times"][-1] if parsed["times"] else None         # a time limit or the Stop button also ends with 'End'
+    early = last is not None and planned_end is not None and last < 0.999 * planned_end
     if transient:
         co = _last_float(r"Courant Number mean:\s*[\d.eE+\-]+\s*max:\s*([\d.eE+\-]+)", log)
         r.facts["max_courant"] = co
@@ -218,18 +227,19 @@ def _check_convergence(r: Review, log: str, transient: bool, parsed: dict,
         # Per-step initial residuals measure the change over a step (large in vortex shedding),
         # not convergence; above ~0.1 they signal a time step that is too large.
         r.add("Convergence", "pass" if worst < 0.1 else "warn",
-              f"Transient run finished; largest initial residual in the last step {worst_f} = {worst:.2g}"
+              (f"Transient run stopped at {last:.4g} s, before its end at {planned_end:.4g} s" if early else "Transient run finished")
+              + f"; largest initial residual in the last step {worst_f} = {worst:.2g}"
               + ("." if worst < 0.1 else ": the time step is probably too large (lower maxCo)."))
         return
+    ended = f"Stopped after {last:g} of {planned_end:g} iterations" if early else "Reached endTime"
     if re.search(r"solution converged in", log):
         r.add("Convergence", "pass", f"Steady solution converged in {n_steps} iterations "
                                      f"(residual control met; largest {worst_f} = {worst:.2g}).")
     elif worst < 1e-3:
-        r.add("Convergence", "pass", f"Reached endTime with all residuals below 1e-3 "
-                                     f"(largest {worst_f} = {worst:.2g}).")
+        r.add("Convergence", "pass", f"{ended} with all residuals below 1e-3 (largest {worst_f} = {worst:.2g}).")
     elif worst < 1e-1:
-        r.add("Convergence", "warn", f"Reached endTime without converging: {worst_f} residual "
-                                     f"{worst:.2g}. Run longer or check the mesh and schemes.")
+        r.add("Convergence", "warn", f"{ended} without converging: {worst_f} residual {worst:.2g}. "
+                                     "Run longer or check the mesh and schemes.")
     else:
         r.add("Convergence", "fail", f"Not converged: {worst_f} residual {worst:.2g} at the end.")
 

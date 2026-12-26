@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from app import agent
-from app.review import Review, _check_yplus
+from app.review import Review, _check_convergence, _check_yplus
 
 NU, D = 1e-5, 1e-3
 
@@ -84,3 +84,16 @@ def test_a_stop_soon_after_the_case_was_written_is_dated_past_openfoams_skew(tmp
     text, stamp = seen[0]
     assert "writeNow" in text and stamp - written > agent.MODIFICATION_SKEW
     assert "endTime" in control.read_text()
+
+
+@pytest.mark.parametrize("transient, last, residual, said", [
+    (False, 760, 1e-5, "Stopped after 760 of 1000 iterations with all residuals below 1e-3"),
+    (False, 760, 0.01, "Stopped after 760 of 1000 iterations without converging"),
+    (False, 1000, 1e-5, "Reached endTime with all residuals below 1e-3"),
+    (True, 760, 0.01, "Transient run stopped at 760 s, before its end at 1000 s; largest"),
+    (True, 999.9, 0.01, "Transient run finished; largest")])
+def test_a_run_stopped_before_its_end_is_said_to_be(tmp_path, transient, last, residual, said):
+    """A run that met the time limit of the app was said to have reached its end."""
+    r = Review(tmp_path)
+    _check_convergence(r, "End\n", transient, {"times": [1.0, last], "residuals": {"p": [1.0, residual]}, "n_iters": 2}, planned_end=1000.0)
+    assert r.checks[-1].message.startswith(said)
