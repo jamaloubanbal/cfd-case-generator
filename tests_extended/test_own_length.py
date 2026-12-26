@@ -55,6 +55,15 @@ def test_otherwise_the_length_of_the_model_stays(text, own):
     assert _sanitized(text, .075, own=own)[0]["characteristic_length"] == pytest.approx(.075)
 
 
+@pytest.mark.parametrize("basis, length", [
+    ("based on the pipe diameter", .06), ("based on the inner diameter of the pipe", .06), ("based on its diameter", .06),
+    ("based on the diameter of the orifice", .053), ("based on the hole diameter", .053), ("based on the channel height", .053)])
+@pytest.mark.parametrize("number", ["60000", "6.0e4"])
+def test_a_reynolds_number_based_on_the_pipe_diameter_says_the_length(basis, length, number):
+    text = f"Water at 1 m/s in a round pipe of 6 cm diameter, Re = {number} {basis}, on my own mesh."
+    assert _sanitized(text, .053, 1.0, 1e-6)[0]["characteristic_length"] == pytest.approx(length)
+
+
 @pytest.mark.parametrize("points, words", [
     ([(x, y, z) for x in (0, 1) for y in (0, .01) for z in (0, .05, .1)], "one cell thick along y"),
     ([(x, y, z) for x in (0, 1) for y in (0, .005, .01) for z in (0, .05, .1)] + [(.5, .005, .05)], "square duct")])

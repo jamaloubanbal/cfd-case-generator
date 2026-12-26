@@ -1105,6 +1105,11 @@ def stated_step_height(description: str | None) -> float | None:
     return found[0] if found and found[0] > 0 and all(math.isclose(h, found[0], rel_tol=1e-6) for h in found) else None
 
 
+_RE_BASIS = re.compile(r"\bRe\w*\b(?:[^.]|\.(?=\d)){0,40}\bbased on\b(?: the| its)?", re.I)
+_THE_STEP = re.compile(r" step\b", re.I)
+_THE_BORE = re.compile(r" (?:(?:pipe|tube|elbow|inner|internal|inside)(?:'s)? ){0,2}diameter\b(?! of (?!(?:the |this )?(?:pipe|tube|elbow)\b))", re.I)
+
+
 def _own_length(length: float, description: str | None, notes: list[str]) -> float:
     """Own mesh or STL file: the length behind Re is the step height or pipe diameter that the description gives.
 
@@ -1112,8 +1117,10 @@ def _own_length(length: float, description: str | None, notes: list[str]) -> flo
     and a Reynolds number stated in the description would have changed the inlet speed by as much."""
     step = stated_step_height(description)
     want = step or (stated_diameter(description) if _ROUND_DUCT.search(description or "") else None)
-    if not want or math.isclose(length, want, rel_tol=0.01) or re.search(r"\bRe\w*\b[^.]{0,40}\bbased on\b", description or "", re.I) \
-            and not (step and re.search(r"\bbased on (?:the |its )?step\b", description or "", re.I)):
+    if not want or math.isclose(length, want, rel_tol=0.01):
+        return length
+    basis = _RE_BASIS.search(description or "")
+    if basis and not (_THE_STEP if step else _THE_BORE).match(description, basis.end()):          # on some other length
         return length
     notes.append(f"Reynolds number on the {'step height' if step else 'pipe diameter'}, {want:g} m (the model used a length of {length:g} m).")
     return want
