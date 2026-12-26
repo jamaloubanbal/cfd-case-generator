@@ -116,7 +116,8 @@ def run_checks(analysis: dict) -> list[dict]:
         checks.append(_check_free_surface_step(char_len, mp) if solver == "interFoam" else _check_cfl(inlet_speed, mp))
 
     # ── 5. Mesh resolution adequacy ─────────────────────────────────────────
-    checks.append(_check_resolution(mp, Re))
+    laminar_duct = analysis.get("geometry_type") if analysis.get("turb_model") == "laminar" else None
+    checks.append(_check_resolution(mp, Re, laminar_duct))
 
     return checks
 
@@ -349,7 +350,7 @@ def _check_free_surface_step(char_len: float, mp: dict) -> dict:
               f"The first time step is {step:.2g} s; the solver then adapts it so that the Courant number stays below 0.5.")
 
 
-def _check_resolution(mp: dict, Re) -> dict:
+def _check_resolution(mp: dict, Re, laminar_duct: str | None = None) -> dict:
     """
     Estimate the number of mesh cells covering the boundary layer and flag
     if the resolution is likely inadequate.
@@ -366,6 +367,15 @@ def _check_resolution(mp: dict, Re) -> dict:
         from app.shapes import MAX_CELLS
         if ncells > MAX_CELLS:
             return _r("error", label, f"More than the {MAX_CELLS:,} cells allowed here: lower the mesh refinement factor.")
+
+    if laminar_duct in ("channel", "pipe") and ncells <= 500_000:
+        # The laminar profile fills the duct: no thin layer to find, only cells across count.  Measured in a channel:
+        # pressure loss 4.5 % low with 6 cells, 1.6 % with 10, 0.8 % with 14, 0.4 % with 20.
+        across = ny if laminar_duct == "channel" else 2 * ny
+        if across < 12:
+            return _r("info", label, f"Only {across} cells across the {laminar_duct}: the pressure loss comes out a few percent too low. "
+                                     "14 or more keep it within 1%.")
+        return _r("ok", label, f"{across} cells across the {laminar_duct}: enough for the laminar velocity profile.")
 
     if Re is not None and not (real and real["tool"] == "gmsh"):       # gmsh sizes its wall cells itself
         Re_f = float(Re)

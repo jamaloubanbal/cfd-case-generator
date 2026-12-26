@@ -248,6 +248,12 @@ class TestResolutionCheck:
         c = _check_resolution(mp, Re=1e8)
         assert c["level"] == "info"
 
+    @pytest.mark.parametrize("geometry, ny, level", [("channel", 20, "ok"), ("channel", 8, "info"), ("pipe", 30, "ok"), ("pipe", 5, "info")])
+    def test_a_laminar_duct_is_judged_by_its_cells_across(self, geometry, ny, level):
+        """The flat-plate estimate asked for a finer mesh where the pressure loss was already within 0.4 %."""
+        c = _check_resolution({"nx": 100, "ny": ny, "domain_x": 1.0, "domain_y": 0.1}, Re=400, laminar_duct=geometry)
+        assert c["level"] == level and "boundary layer" not in c["detail"]
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Integration: run_checks on full analysis dicts
