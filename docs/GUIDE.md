@@ -319,6 +319,8 @@ tried first, but code_saturne drops its boundary parts). 2-D front/back planes b
 symmetry zones; groups named like code_saturne selection keywords (`cylinder`, `box`, …)
 are renamed. Reading meshes and meshing still need OpenFOAM installed. An imported
 slice around an axis is solved with a local time step, because the steady algorithm diverged on it.
+It runs for 4000 iterations; with very thin wall cells the residuals still fall slowly at the end, and the review says so.
+Its two flat sides become symmetry whatever their group is called.
 
 | Case (code_saturne) | Result |
 |---|---|

@@ -123,3 +123,14 @@ def test_code_saturne_solves_a_slice(pipe, tmp_path):
     result = saturne.review(case)
     assert {c.name: c.status for c in result.checks}["Convergence"] == "pass", result.checks
     assert result.facts["max_U"] == pytest.approx(2.0, rel=0.02)              # laminar pipe: twice the mean on the axis
+
+
+@pytest.mark.skipif(saturne.find_executable() is None, reason="code_saturne not found")
+def test_a_slice_may_use_small_local_time_steps(pipe, tmp_path):
+    """The step could not fall below a tenth of the reference: Courant 180 in thin cells, and no convergence."""
+    polymesh_to_unv(pipe, tmp_path / "slice.unv", rename={"front": "sides", "back": "sides"})
+    mesh = import_unv(tmp_path / "slice.unv")
+    a = attach(copy.deepcopy(SIMPLE_FOAM_ANALYSIS), mesh, apply_roles(mesh, heuristic_roles(mesh.patches)))
+    xml = (saturne.generate(a, tmp_path / "slice.unv", tmp_path / "study") / "DATA/setup.xml").read_text()
+    assert float(re.search(r"<time_step_min_factor>([^<]+)<", xml)[1]) == 0.001
+    assert re.search(r"<iterations>\s*4000\s*<", xml)

@@ -18,7 +18,7 @@ velocity (centred and SOLU oscillated without converging; on a 66 600-cell duct 
 velocity agreed with OpenFOAM within 1 %). Block-structured hexahedra: second-order SOLU
 with a local time step, because upwind's numerical diffusion halved the recirculation
 length behind the Re 40 cylinder. An imported slice around an axis (one cell thick) is run like
-them: steady SIMPLE diverged there. The velocity slope test (on by default) is switched off on
+them, with smaller local steps allowed: steady SIMPLE diverged there. The velocity slope test (on by default) is switched off on
 these meshes: it locally falls back to first-order upwind wherever the solution is
 non-monotonic, i.e. in a vortex street, and lowered the Re 100 Strouhal number by 12 %
 (0.1455 vs 0.1652 without it; OpenFOAM 0.1653).
@@ -41,6 +41,7 @@ from pathlib import Path
 CASE = "CASE"
 RUN_ID = "run"
 DEFAULT_ITERATIONS = 2000      # the 2-D channel needed ~1 500 to bring pressure below 1e-3
+SLICE_ITERATIONS = 4000        # an orifice plate with thin wall cells: residuals 0.24 after 2 000, 0.02 after 4 000
 TURBULENCE = {"laminar": "off", "kEpsilon": "k-epsilon", "kOmegaSST": "k-omega-SST",
               "SpalartAllmaras": "Spalart-Allmaras"}
 # Boundary roles of the mesh import → code_saturne zone natures
@@ -140,6 +141,7 @@ else:                                           # "solu_local": block-structured
     ts.setTimePassing(2)                        # local time step (pseudo-transient)
     ts.setTimeStep(spec["dt"])
     ts.setMaxCourant(2.0)
+    ts.setTimeStepMinFactor(spec["min_step"])   # smallest local step / dt: it overrides the Courant limit
     num.setScheme("velocity", "solu")           # second-order upwind
     num.setBlendingFactor("velocity", 1.0)
     num.setSlopeTest("velocity", "off")         # see the module docstring
@@ -214,7 +216,7 @@ def _builtin_mesh(analysis: dict, unv: Path) -> list[dict]:
 
 
 def generate(analysis: dict, unv: str | Path | None, out: Path, description: str | None = None,
-             iterations: int = DEFAULT_ITERATIONS, exe: Path | None = None,
+             iterations: int | None = None, exe: Path | None = None,
              probes: list[tuple[float, float, float]] | None = None,
              end_time: float | None = None) -> Path:
     """Write a code_saturne study in *out* for *analysis*: on the SALOME mesh *unv*, or for a
@@ -262,7 +264,9 @@ def generate(analysis: dict, unv: str | Path | None, out: Path, description: str
     case_dir = out / CASE
     spec = {"xml": str(case_dir / "DATA" / "setup.xml"), "mesh": unv.name, "zones": zones,
             "turbulence": TURBULENCE[analysis["turb_model"]], "rho": rho, "mu": rho * nu,
-            "iterations": int(iterations), "numerics": numerics,
+            "iterations": int(iterations or (SLICE_ITERATIONS if is_slice else DEFAULT_ITERATIONS)), "numerics": numerics,
+            # code_saturne's own 0.1 let the Courant number reach 180 in thin cells across the flow: never converged
+            "min_step": 0.001 if is_slice else 0.1,
             "dt": 0.1 * float(analysis.get("characteristic_length") or 1.0) / max(speed, 1e-9),
             "transient": analysis["solver"] == "pimpleFoam", "probes": [list(p) for p in probes or []]}
     if spec["transient"]:
