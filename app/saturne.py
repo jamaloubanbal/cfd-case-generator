@@ -17,7 +17,8 @@ Numerics depend on the mesh. SALOME tetrahedra: steady SIMPLE with first-order u
 velocity (centred and SOLU oscillated without converging; on a 66 600-cell duct the core
 velocity agreed with OpenFOAM within 1 %). Block-structured hexahedra: second-order SOLU
 with a local time step, because upwind's numerical diffusion halved the recirculation
-length behind the Re 40 cylinder. The velocity slope test (on by default) is switched off on
+length behind the Re 40 cylinder. An imported slice around an axis (one cell thick) is run like
+them: steady SIMPLE diverged there. The velocity slope test (on by default) is switched off on
 these meshes: it locally falls back to first-order upwind wherever the solution is
 non-monotonic, i.e. in a vortex street, and lowered the Re 100 Strouhal number by 12 %
 (0.1455 vs 0.1652 without it; OpenFOAM 0.1653).
@@ -255,7 +256,9 @@ def generate(analysis: dict, unv: str | Path | None, out: Path, description: str
     # Tetrahedra (SALOME): only first-order upwind in steady SIMPLE converged. Hexahedra
     # (blockMesh): upwind's numerical diffusion halved the Re 40 cylinder's wake (L/D 1.07 vs
     # 2.10); SOLU converged with the local time step (1.92), not in steady SIMPLE (stalled).
-    numerics = "upwind_steady" if analysis.get("geometry_type") == "imported_mesh" else "solu_local"
+    # A thin slice around an axis: steady SIMPLE blew up on every one tried, SOLU with the local time step did not.
+    is_slice = any(p.get("role") == "wedge" or p.get("of_type") == "wedge" for p in patches)
+    numerics = "upwind_steady" if analysis.get("geometry_type") == "imported_mesh" and not is_slice else "solu_local"
     case_dir = out / CASE
     spec = {"xml": str(case_dir / "DATA" / "setup.xml"), "mesh": unv.name, "zones": zones,
             "turbulence": TURBULENCE[analysis["turb_model"]], "rho": rho, "mu": rho * nu,

@@ -314,7 +314,8 @@ then written as UNV by [`app/foam_to_unv.py`](../app/foam_to_unv.py), which rebu
 cell's vertex order from OpenFOAM's faces and turns every patch into a group (EnSight was
 tried first, but code_saturne drops its boundary parts). 2-D front/back planes become
 symmetry zones; groups named like code_saturne selection keywords (`cylinder`, `box`, …)
-are renamed. Reading meshes and meshing still need OpenFOAM installed.
+are renamed. Reading meshes and meshing still need OpenFOAM installed. An imported
+slice around an axis is solved with a local time step, because the steady algorithm diverged on it.
 
 | Case (code_saturne) | Result |
 |---|---|

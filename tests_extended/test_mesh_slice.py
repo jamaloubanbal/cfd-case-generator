@@ -8,6 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
+from app import saturne
 from app.foam_to_unv import polymesh_to_unv
 from app.generators import GENERATORS
 from app.mesh_import import apply_roles, attach, check_roles, heuristic_roles, import_unv, mesh_hint
@@ -105,3 +106,20 @@ def test_the_imported_slice_gives_the_flow_of_the_built_in_pipe(pipe, tmp_path):
         axis.append(U[(r < 1.5 * r.min()) & (X[:, 0] > .8 * X[:, 0].max())].mean())
     assert axis[0] > 1.05
     assert axis[1] == pytest.approx(axis[0], rel=0.02)
+
+
+@pytest.mark.skipif(saturne.find_executable() is None, reason="code_saturne not found")
+def test_code_saturne_solves_a_slice(pipe, tmp_path):
+    """Steady SIMPLE, used for other imported meshes, blew up on slices: 40 m/s in a pipe fed at 0.01 m/s."""
+    polymesh_to_unv(pipe, tmp_path / "slice.unv", rename=ONE)
+    mesh = import_unv(tmp_path / "slice.unv")
+    d = 2 * np.hypot(*FoamCase(pipe).points[:, 1:].T).max()
+    raw = {**copy.deepcopy(SIMPLE_FOAM_ANALYSIS), "turb_model": "laminar", "characteristic_length": d, "Re": 100,
+           "fluid": {"name": "oil", "nu": d / 100, "rho": 900.0},
+           "boundary_conditions": [{"patch_name": "inlet", "type": "fixedValue", "values": {"U": [1.0, 0, 0]}}]}
+    a = attach(raw, mesh, apply_roles(mesh, heuristic_roles(mesh.patches)))
+    case = saturne.generate(a, tmp_path / "slice.unv", tmp_path / "study", iterations=400)
+    saturne.run(case, timeout=300)
+    result = saturne.review(case)
+    assert {c.name: c.status for c in result.checks}["Convergence"] == "pass", result.checks
+    assert result.facts["max_U"] == pytest.approx(2.0, rel=0.02)              # laminar pipe: twice the mean on the axis
