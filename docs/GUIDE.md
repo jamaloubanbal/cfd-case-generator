@@ -28,7 +28,7 @@ Target: **OpenFOAM v1912** (ESI, openfoam.com), including the Debian/Ubuntu `ope
 | `simpleFoam` | Steady incompressible | lid-driven cavity (moving top wall), flat plate (boundary layer, freestream far field), channel, T-junction, rectangular obstacle, backward-facing step, cylinder (O-grid), pipe (axisymmetric wedge), airfoil (C/H-grid), **channel with obstacles described in words** (rectangles, rotated rectangles such as a diamond, circles, polygons; meshed with gmsh), STL import (snappyHexMesh) |
 | `pimpleFoam` | Transient incompressible | same as simpleFoam |
 | `rhoSimpleFoam` | Steady compressible (Ma > 0.3) | same as simpleFoam |
-| `buoyantSimpleFoam` | Steady buoyancy-driven flow | differentially heated cavity; axisymmetric plume from a hot source into open surroundings (wedge, RANS) |
+| `buoyantSimpleFoam` | Steady buoyancy-driven flow | differentially heated cavity |
 | `interFoam` | Two-phase free surface (VOF) | dam break |
 
 **Obstacles from a description (`shapes_2d`).** When no built-in geometry matches ("two
@@ -56,7 +56,6 @@ script. It checks that `blockMesh` / `snappyHexMesh` succeed, `checkMesh` report
 | pimpleFoam (laminar + 3 RANS models) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | rhoSimpleFoam (laminar + 3 RANS models) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | buoyantSimpleFoam (laminar + 3 RANS models) | ✅ | | | | | | | |
-| buoyantSimpleFoam, plume (k-ω SST) | ✅ | | | | | | | |
 | simpleFoam, lid-driven cavity (moving wall) and flat plate (freestream far field), laminar | ✅ | | | | | | | |
 | simpleFoam, rough walls (k-ε, nutkRoughWallFunction) | | | | | | ✅ | | |
 | interFoam | ✅ | | | | | | | |
@@ -85,12 +84,9 @@ flowchart LR
 2. **Sanitising.** [`app/sanitize.py`](../app/sanitize.py) checks what a schema cannot, and
    shows the user every correction:
    - viscosities in the wrong units, implausible temperatures or speeds
-   - solver/geometry conflicts; a cavity, plume or dam-break geometry decides the solver, a
-     buoyant source in open surroundings ("plume", "vent", "injection"...) becomes the plume
-     geometry even when the model picked the closed cavity, and a natural-convection solver
-     with an inlet velocity (outside a plume) becomes simpleFoam
-   - plumes: one upward source and the ambient temperature, k-ω SST (k-ε on request), and
-     Sutherland's viscosity law when the description asks for it
+   - solver/geometry conflicts; a cavity or dam-break geometry decides the solver, and a
+     natural-convection solver for a duct with an inlet velocity becomes simpleFoam
+   - natural convection: Sutherland's viscosity law when the description asks for it
    - heated cavities: k-ω SST where the model chose k-ε (k-ε on request); laminar and Spalart-Allmaras are kept
    - natural convection: the hot and cold wall temperatures and the cavity's width and height written in the
      description replace different ones from the model; the hot wall is on the right when the description says so
@@ -833,10 +829,6 @@ tests_extended/             # extended tests, run manually
 - **Wall roughness** is one sand-grain height for all walls, with OpenFOAM's rough wall functions
   (not with code_saturne yet).
 - **Radiation** is off in `buoyantSimpleFoam` (`radiationProperties` → `none`).
-- **Plumes** are steady RANS: the time-averaged plume, not its puffing. RANS models make round
-  plumes too narrow, with a centreline velocity and temperature above the self-similar
-  correlations; k-ω SST (the default) less so than standard k-ε. On the default 80 × 200 mesh the far plume needs about 10 000
-  iterations (15 000 are allowed). A transient buoyant solver is not generated: it needs
-  millisecond time steps near the source.
+- **Natural convection** is steady only: a transient buoyant solver is not generated.
 - **Local LLMs** misread some descriptions (free-surface flows especially); use a cloud model
   or review the analysis.
