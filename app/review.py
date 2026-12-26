@@ -263,7 +263,10 @@ def _check_settled(r: Review, case, t: str) -> None:
 def still_to_come(case, t: str, app: str) -> dict[str, float]:
     """Estimated further change of the velocity (and of the temperature in buoyant flow), as a share of the field."""
     from app.postprocess import drift
-    found = {what: drift.estimate(case, name, t) for name, what in
+    log = case.path / f"log.{app}"
+    settling = (drift.settling_rate(log.read_text(errors="replace"), float(t), _idle_components(case, t))
+                if log.exists() else None)
+    found = {what: drift.estimate(case, name, t, settling) for name, what in
              (("U", "velocity"), ("T", "temperature"))[:2 if app == "buoyantSimpleFoam" else 1]}
     return {what: d.ahead for what, d in found.items() if d}
 
@@ -415,8 +418,9 @@ def _check_wall_heat(r: Review, case, t: str, analysis: dict) -> None:
     fixed = [p for p in walls if kinds[p] == "fixedValue"]
     if len(fixed) < 2 or any(k not in ("fixedValue", "zeroGradient") for k in kinds.values()):
         return                                                   # another source of heat: nothing to balance
-    results = []
-    for time in sorted((x for x in case.times() if 0 < float(x) <= float(t)), key=float)[-3:]:
+    results, end = [], float(t)
+    recent = end - max(500, end / 4)                             # an older result says nothing about the end
+    for time in sorted((x for x in case.times() if 0 < float(x) <= end and float(x) >= recent), key=float)[-3:]:
         try:
             heat = wall_heat(case, time, fixed)
         except (OSError, ValueError, KeyError):

@@ -80,10 +80,11 @@ def test_the_thin_cells_are_in_the_mesh(tmp_path):
         assert steps[0] == pytest.approx(target, rel=0.02) and steps[-1] == pytest.approx(steps[0], rel=0.01)
 
 
-def _case(tmp_path, near_hot, near_cold, cell=0.002, alphat=0.0, kinds=("fixedValue", "fixedValue"), opening=False):
+def _case(tmp_path, near_hot, near_cold, cell=0.002, alphat=0.0, kinds=("fixedValue", "fixedValue"), opening=False,
+          every=100):
     """A 1 m wide, 1 m high and 0.1 m deep case with one cell at each wall, *cell* thick, and the temperatures of
     those cells at each saved result."""
-    times = [str(100 * (i + 1)) for i in range(len(near_hot))]
+    times = [str(every * (i + 1)) for i in range(len(near_hot))]
     (tmp_path / "constant").mkdir()
     (tmp_path / "constant/thermophysicalProperties").write_text(_THERMO)
     for t in times:
@@ -130,6 +131,11 @@ def test_balanced_and_steady_heat_passes(tmp_path):
 def test_a_heat_result_that_cannot_be_used_is_a_warning(tmp_path, hot, cold, cell, words):
     check = _review(_case(tmp_path, hot, cold, cell)).checks[-1]
     assert check.status == "warn" and words in check.message
+
+
+def test_an_early_result_does_not_count_as_a_change_at_the_end(tmp_path):
+    r = _review(_case(tmp_path, [318, 319], [302, 301], every=8000))
+    assert r.checks[-1].status == "pass" and "last_change" not in r.facts["wall_heat"]
 
 
 def test_the_heat_can_be_settled_while_the_air_still_moves(tmp_path):

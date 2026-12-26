@@ -1,11 +1,12 @@
 """The review tells a settled steady flow from one that still changes, although all residuals are small."""
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from app.postprocess.drift import estimate
+from app.postprocess.drift import estimate, settling_rate
 from app.review import Review, _check_drift, _check_settled
 
 
@@ -53,6 +54,8 @@ def test_no_statement_without_two_comparable_results(tmp_path, fields):
 
 class _Saved:
     """Results at *times* of a flow (and temperature) that approaches its final state as exp(-t / slow)."""
+    path = Path("no-such-case")                       # no solver log
+
     def __init__(self, times, slow, start=0.5, swing=0.0):
         self.saved, self.slow, self.start, self.swing = [str(t) for t in times], slow, start, swing
 
@@ -76,6 +79,44 @@ def test_the_change_to_come_is_estimated(times):
 
 def test_a_swing_around_a_fixed_state_is_not_a_drift():
     assert estimate(_Saved((800, 900, 1000), slow=50, swing=0.002)).ahead < 1e-6
+
+
+def _log(end, slow, field="h", floor=0.0):
+    return "".join(f"Time = {i}\n\nDILUPBiCGStab:  Solving for {field}, Initial residual = {math.exp(-i / slow) + floor:.6e}, Final "
+                   "residual = 1e-09, No Iterations 1\nGAMG:  Solving for p_rgh, Initial residual = 0.01, Final residual = 1e-05, "
+                   "No Iterations 2\n" for i in range(1, end + 1))
+
+
+def test_the_settling_rate_comes_from_the_last_third_of_the_log_without_the_pressure():
+    assert settling_rate(_log(1500, 400), 1500) == pytest.approx(1 / 400, rel=0.01)
+    assert settling_rate(_log(1500, 400), 1500, ignore={"h"}) is None
+    assert settling_rate(_log(1500, 100, floor=0.01), 1500) < 1e-4                      # it stopped falling
+    assert settling_rate(_log(20, 400), 20) is None and settling_rate("", 100) is None
+
+
+class _Swinging(_Saved):
+    """Settles as exp(-t / slow) while it swings with *period*."""
+    def field(self, name, t):
+        t = float(t)
+        x = np.linspace(0, 1, 50)[:, None]
+        return _flow() * (1 + self.start * math.exp(-t / self.slow) * math.cos(2 * math.pi * t / self.swing) * x)
+
+
+def test_a_piece_of_a_fading_swing_is_not_taken_for_a_lasting_drift():
+    """Whatever part of the swing the three results show; at most 0.3 % really comes."""
+    cases = [_Swinging((t - 400, t - 200, t), slow=800, swing=1000) for t in range(3900, 4900, 100)]
+    alone, with_log = [estimate(c).ahead for c in cases], [estimate(c, settling=1 / 800).ahead for c in cases]
+    assert max(alone) > 0.03 and max(with_log) < 0.012
+    assert min(alone) == 0 and min(with_log) > 0                                        # nor for a settled flow
+
+
+def test_a_lasting_swing_is_still_not_a_drift():
+    assert estimate(_Saved((800, 900, 1000), slow=50, swing=0.002), settling=0.0).ahead < 1e-6
+
+
+def test_a_slow_drift_is_found_although_the_residuals_fall():
+    really = estimate(_Saved((9600, 9800, 10000), slow=5000)).ahead
+    assert estimate(_Saved((9600, 9800, 10000), slow=5000), settling=1 / 20000).ahead == pytest.approx(really, rel=0.02)
 
 
 @pytest.mark.parametrize("times", [(900, 1000), (900, 995, 1000), ()])                       # 995 is too close to the end
