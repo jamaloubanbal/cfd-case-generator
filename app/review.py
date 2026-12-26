@@ -574,8 +574,13 @@ def _check_yplus(r: Review, case, t: str, analysis: dict, case_dir: Path) -> Non
         elif mean > 300:
             r.add("Wall y⁺", "warn", f"y⁺ {span}: above 300; refine near walls.")
         elif mean < 30:
-            r.add("Wall y⁺", "info", f"y⁺ {span}: in the buffer layer; {model}'s automatic wall "
-                                     "treatment copes, but y⁺ < 5 or 30–300 is more accurate.")
+            # k-ω SST in round pipes, friction against Haaland: -6 % at y⁺ 38-44, -9 % at 22-26, -13 % at 18, -18 % at 12-13
+            low = (" The wall friction and the pressure loss can come out too low: by about 10% at y⁺ 25 and 20% at y⁺ 12 in pipes."
+                   if model == "kOmegaSST" and mean > 10 else "")
+            r.add("Wall y⁺", "info", f"y⁺ {span}: in the buffer layer, between the two ranges that suit {model} (below 5, or 30–300)."
+                                     + low)
+        elif p95 > 300:
+            r.add("Wall y⁺", "pass", f"y⁺ {span}: in the wall-function range (30–300) on average, above it on a part of the walls.")
         else:
             r.add("Wall y⁺", "pass", f"y⁺ {span}: in the wall-function range.")
     r.checks[-1].message += by_wall

@@ -9,7 +9,7 @@ from app.review import Review, _check_yplus
 NU, D = 1e-5, 1e-3
 
 
-def _yplus(tmp_path, u, k, nut, patch_type="nutkWallFunction"):
+def _yplus(tmp_path, u, k, nut, patch_type="nutkWallFunction", model="kOmegaSST", message=False):
     """One wall cell of height 2D: speed *u*, turbulence *k* and wall viscosity *nut*."""
     (tmp_path / "5").mkdir(exist_ok=True)
     (tmp_path / "5/k").write_text("")
@@ -24,8 +24,8 @@ def _yplus(tmp_path, u, k, nut, patch_type="nutkWallFunction"):
         patch_field = staticmethod(lambda name, t, p: np.array([[0, 0, 0.0]]) if name == "U" else np.array([nut]))
         patch_faces = staticmethod(lambda p: slice(0, 1))
     r = Review(tmp_path)
-    _check_yplus(r, Case, "5", {"turb_model": "kOmegaSST", "fluid": {"nu": NU}}, tmp_path)
-    return r.facts["y_plus"]["mean"]
+    _check_yplus(r, Case, "5", {"turb_model": model, "fluid": {"nu": NU}}, tmp_path)
+    return r.checks[-1].message if message else r.facts["y_plus"]["mean"]
 
 
 def test_y_plus_in_the_viscous_sublayer_comes_from_the_wall_shear(tmp_path):
@@ -38,6 +38,15 @@ def test_y_plus_in_the_log_layer_comes_from_k_with_a_k_based_wall_function(tmp_p
     assert _yplus(tmp_path, u=1.0, k=k, nut=0.0) == pytest.approx(50.0, abs=0.01)
     shear = np.sqrt(NU * 1.0 * D) / NU
     assert _yplus(tmp_path, u=1.0, k=k, nut=0.0, patch_type="nutUSpaldingWallFunction") == pytest.approx(shear, abs=0.01)
+
+
+@pytest.mark.parametrize("y_plus, model, said, not_said", [
+    (12, "kOmegaSST", "too low", "in the wall-function range"), (12, "SpalartAllmaras", "buffer layer", "too low"), (50, "kOmegaSST", "in the wall-function range", "too low")])
+def test_between_the_ranges_the_friction_is_said_to_be_low(tmp_path, y_plus, model, said, not_said):
+    """18 % too low in a pipe at y⁺ = 13, where the review said that the wall treatment copes."""
+    k = (y_plus * NU / D / 0.09 ** 0.25) ** 2
+    text = _yplus(tmp_path, u=1.0, k=k, nut=0.0, model=model, message=True)
+    assert said in text and not_said not in text
 
 
 def test_walls_that_differ_are_listed(tmp_path):
